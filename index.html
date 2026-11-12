@@ -3801,7 +3801,7 @@ function hostLobbyTick(dt){
     const win=L.w&&p.peer===L.w,pr=p.presence;
     if(win&&pr.perk==='loc'&&pr.loc>=0&&pr.loc<NC&&ctry[pr.loc]&&(!pk||pk.loc!==pr.loc)){pk={...pickStart(new Set(),[],pr.loc),loc:pr.loc};}
     if(!L.rows)L.rows=new Map();let row=L.rows.get(p.peer);
-    if(!row){const u=new Set();for(const r of L.rows.values())for(const q of r)u.add(q.ci);row=genRow(u);L.rows.set(p.peer,row);}
+    if(!row){const u=new Set();for(const r of L.rows.values())for(const q of r)u.add(q.ci);row=genRow(u);L.rows.set(p.peer,row);if(L.rows.size>1)L.t=Math.max(L.t,15);} // a newcomer gets time to pick
     const slot=pr.slot&&pr.slot.m===L.m?Math.max(0,Math.min(ROW_N-1,pr.slot.i|0)):0;
     if(!(win&&pr.perk==='loc'&&pk&&pk.loc>=0)){if(!pk||pk.cost!==slot||pk.ci!==row[slot].ci){if(pk&&pk.cost!==slot)L.t=Math.max(L.t,4);pk={...row[slot],cost:slot};}}
     else{pk.pw=row[0].pw;pk.cost=0;}
