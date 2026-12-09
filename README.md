@@ -1,100 +1,28 @@
-# World Battle · 지구 땅따먹기
+# World Battle
 
-English is the default language; Korean can be selected on the start screen or with the 한/EN button.
+A world-conquest board game for phones. The world map is cut into a hex grid; each land hex is a territory.
+The rules are classic **Risk**, nothing more:
 
-실제 세계지도 위에서 무작위 국가로 시작해 영토를 넓히는 실시간 땅따먹기 게임입니다. OpenFront 스타일 레이아웃을 따랐습니다.
+1. **Deploy** — 1 army for every 3 territories (at least 3), plus a bonus for each whole continent you hold.
+2. **Attack** — from a territory with 2+ armies into a neighbour. Attacker rolls up to 3 dice, defender up to 2;
+   highest dice are compared in pairs, ties go to the defender. Win a territory and you move armies in.
+   Take at least one territory in a turn and you get a card; three cards (a set) trade for armies (4, 6, 8, 10, 12, 15, …).
+3. **Move** — once per turn, shift armies between two of your territories connected through your land.
 
-▶ 혼자 플레이 (GitHub Pages): https://mkmdivy.github.io/Worldbattle/
+Win by holding two thirds of the territories, or by knocking everyone out. You play against 1–3 AI players.
 
-▶ 친구와 멀티플레이 (claude.ai 아티팩트, 초대된 계정만 접속 가능): https://claude.ai/artifact/1EBcw7TZSm16ipmXU2xYvZ
+Play: open `index.html` through a web server (GitHub Pages serves it as is). The game saves itself in the browser.
 
-## 게임 요약
-- 육지 칸을 무작위로 뽑아 시작 국가를 정합니다. 큰 나라가 자주 걸리고 작은 나라는 가끔 걸립니다.
-- 바티칸·모나코·산마리노·리히텐슈타인·안도라·몰타·싱가포르·나우루는 **슈퍼 국가**입니다.
-- 나라마다 모자·옷·무기가 다른 병사, 그 나라 말 한마디(브라우저 음성), 고유 전투 특성(약 60개국 개별 + 지역별)이 있습니다.
-- 실제 도시 1,168곳(Natural Earth, 한국어 이름) 위에 도시가 세워집니다. 🏹 도시는 원거리병, 🛡 도시는 근접병을 만듭니다.
-- **경제**: 골드는 자동으로 쌓입니다. 유닛 버튼을 한 번 누르면 그 유닛의 **생산 라인**이 켜져 골드가 있는 한 0.5초마다 한 명씩 계속 뽑고, 다시 누르면 멈춥니다(단축키 A·S·D·F, Shift는 5명 즉시 구매).
-- **부대 표시**: 가까이 모인 같은 나라 병사는 병사 한 명 그림으로 합쳐지고, 인원이 많을수록 커집니다(8명+ 동료 1명, 40명+ 2명). 줌과 상관없이 화면에서 같은 크기라 폰에서도 잘 보이고, 인원수 배지·진행 방향 화살표·체력 바가 붙습니다. 표시만 바뀌고 시뮬레이션은 그대로라 멀티 동기화에 영향이 없습니다.
-- **유닛 4종**: 🌾 농부(도시 주변 농지에서 일하며 수입 증가, 싸우지 않고 습격 시 도망) · ⚔ 돌격병(땅을 빼앗는 근접병) · 🏹 궁수(원거리) · 🛡 수비병(국경 수비, 단단함, 땅은 못 뺏음). 농업 업그레이드로 수확량이 늘고 농지가 황금빛으로 바뀝니다.
-- **테크트리**: 연구 포인트가 차면 세 갈래(각 7단계) 중 다음 기술을 고릅니다. ⚔ 정예(공격·체력 +12%, 장비 외형 강화), 👥 대군(유닛 가격 -10%, 병력 상한 +8%), 🌾 경제(관개·곡물 창고·시장·은행·철도·산업화·자동화). 기술을 얻을수록 다음 기술이 비싸지고, 3개마다 시대가 넘어갑니다.
-- **로그인과 순위표**: 시작 화면에서 claude.ai 계정으로 자동 로그인되거나 게스트 닉네임으로 시작합니다. 판이 끝나면 점수(1등 100, 2등 72… + 최고 영토 % + 처치 ÷ 25)가 기록됩니다. 아티팩트의 `db`(scores 컬렉션, 각자 자기 기록만 씀)에 저장되며, 쓸 수 없는 경우(게스트·보기 전용·GitHub Pages)는 이 기기(localStorage)에 저장됩니다.
-- **언어**: 영어 기본, 한국어 선택. 나라·도시·문화·특성 이름까지 전환되고, 진행 중인 판에도 바로 적용됩니다.
-- 조작은 정책·연구·생산·업그레이드·공격 목표 지정뿐입니다. 손이 바쁘면 🤖 **자동 운영**을 켜서 유닛 구매·업그레이드·연구를 맡기고 공격 목표만 직접 찍을 수 있습니다.
-- 모바일: 하단 전체 폭 조작판(유닛 4버튼, 손가락 크기 행동 버튼, 연구 게이지), 가로 화면 전용 배치, 조작판 접기(▾). 업그레이드는 싸우고 있는 병사에게도 즉시 적용되고 외형이 바뀝니다.
-- **규칙: 스몰 월드(Small World)를 따릅니다**
-  - 한 판은 **90초짜리 10라운드**(15분). 라운드가 끝날 때마다 내 나라들이 **지역마다 1⭐**를 받고, 10라운드 뒤 ⭐ 1위가 이깁니다. 모두 5⭐로 시작합니다.
-  - **지역**: 스몰 월드처럼 크기를 비슷하게 맞췄습니다. 작은 이웃 나라들은 160칸 이상이 될 때까지 묶이고(예: "벨기에 · 네덜란드", "세르비아 +3"), 러시아·캐나다처럼 큰 나라는 약 420칸씩 나뉩니다(가장 큰 도시 이름이 붙음). 모두 187개. 절반 이상을 가지면 보유이고, 지도에는 지역 경계가 진하게, 그 안의 국경은 옅게 보입니다.
-  - **과잉 확장**(스몰 월드의 얇게 퍼짐): 지역 10개를 넘으면 지역 하나마다 병력 상한 −2.5%(최대 −50%). 상한 옆에 ⚠가 뜨고, 많이 퍼지면 쇠퇴를 권하는 안내가 나옵니다.
-  - **조합**: 모든 나라는 '특수 능력 + 국가'입니다(예: 기마 한국, 부유한 브라질). 국가의 고유 특성(종족 능력)에 15가지 특수 능력 중 하나가 붙습니다: 연금술사(+2⭐/라운드), 부유한(첫 라운드 +7⭐), 상인(지역 2개마다 +1⭐), 약탈하는(빼앗은 지역마다 +1⭐), 요새화된(도시마다 +1⭐), 항해하는(섬 +1⭐·바다 감속 없음), 기마, 특공, 광전사, 영웅적인, 떼거리, 단단한, 영혼의, 야영하는, 비행하는.
-  - **쇠퇴**: 🥀 버튼으로 성장이 멈춘 나라를 쇠퇴시키면, 그 나라는 생산·확장을 멈추고(병사는 수비병이 됨) 지도에서 흐려지지만 지역 점수는 계속 냅니다. 쇠퇴국은 하나만 둘 수 있고, 다시 쇠퇴하면 예전 쇠퇴국은 사라집니다(영혼의 능력 제외).
-  - **시작 조합**: 대기실에서 6개 조합 중 첫 나라를 고릅니다(예전 '다시 뽑기' 대체). 첫 번째는 무료, n번째는 시작 ⭐ 5개 중 n개를 냅니다. 멀티에서는 방장이 플레이어마다 따로 줄을 만들고 고른 칸을 적용합니다.
-  - **조합 줄**: 쇠퇴하거나 나라가 멸망하면 6개 조합 중 새 나라를 고릅니다. 첫 번째는 무료, n번째는 n⭐이고, 낸 ⭐는 건너뛴 조합 위에 1개씩 쌓여 나중에 그 조합을 고르는 사람이 가져갑니다. 새 나라는 자기 실제 국가 안에 수도와 군대(라운드가 늦을수록 많음), 평균 수준의 연구를 가지고 등장합니다.
-  - AI도 기울어진 나라는 쇠퇴하고, 멸망하면 새 조합으로 돌아옵니다(AI는 한 판에 나라 3개까지, 플레이어는 6개까지). 쇠퇴국을 우선 노리고, 후반에는 1위를 견제합니다.
-- **지도자**: 주요 약 70개국은 현직 지도자(2026년 중반 기준, `LEADERS` 표에서 수정)의 이름과 직함이 대기실·조작판·조합 카드에 나옵니다. 초상화는 실제 사진이 아니라 지역별 피부색·머리·복장(왕관, 걸프식 머리쓰개, 교황관 등)만 바꾼 그림입니다.
-- **숨은 도시**: 판마다 유명 도시 3곳(시작 나라와 겹치지 않고 서로 멀리 떨어진 곳)의 이름만 알려주고 지도에는 표시하지 않습니다. 먼저 점령하면 +5⭐, 보유하는 동안 라운드마다 +3⭐. 점령되면 지도에 금색 기념비와 보유국 국기가 뜹니다. 지리를 아는 사람이 유리합니다. AI도 가까우면 노립니다.
-- **태세(핵심 선택)**: 유닛을 하나하나 사지 않고 태세 하나만 고릅니다. 🌾 성장 = 농부(골드), ⚔ 공격 = 공격병(땅을 빼앗음), 🛡 방어 = 수비병(국경 수비, 땅은 안 뺏음). 골드·업그레이드·도시·연구는 자동이고 원하면 ⬆️에서 직접 삽니다. 상성: 수비병 → 공격병 ×1.7, 공격병 → 농부 ×2. 궁수는 구매 목록에서 빠졌습니다. AI도 같은 태세 규칙으로 움직입니다(안전하면 성장, 강하면 공격, 밀리면 방어).
-- **조언 줄(💡)**: 지금 할 일을 한 줄로 알려주고 추천 태세 버튼이 금색으로 깜빡입니다. 적이 없을 땐 농부 → 빈 땅 확보(숨은 도시 찾기), 전쟁 중엔 상대 주력의 상성 유닛, 과잉 확장이면 쇠퇴, 마지막 3라운드엔 수비병으로 지역 지키기.
-- **승패 표시**: 시작할 때 "10라운드 뒤 ⭐ 1위가 승리 / 지역 1개당 라운드마다 1⭐ / 숨은 도시" 세 장의 안내가 뜨고, 순위 알약에 1위와의 점수 차(−24)가, 점수 창에 "현재 3위, 1위와 12⭐ 차이"가 보입니다.
-- **진행 피드백**: 라운드가 끝나면 화면 가운데 "라운드 3: +14⭐ (지역 · 능력 · 쇠퇴국)"과 내 지역마다 +1⭐가 떠오릅니다. 지역을 얻거나 잃을 때마다 지도에 "+1 스페인" / "−1 폴란드"가 뜨고 피드에 남습니다. 조작판 ⭐ 버튼(다음 라운드 예상 점수 표시)으로 조합·쇠퇴국 내역과 "슬로바키아 16% → 50% 완성 시 +1⭐" 같은 다음 목표를 봅니다. 시계는 라운드 남은 시간을 보여줍니다.
-- 1등 특전: 다음 판 병력 2배 생산 또는 시작 위치 지정.
+## Files
+| | |
+|---|---|
+| `index.html` | the whole game: rules, AI, board drawing, the miniature sprites (SVG), phone UI |
+| `data/board.json` | the board: 76 hex territories, neighbours, sea crossings, continents and bonuses |
+| `tools/board.js` | builds `board.json` from the country raster (`node tools/board.js 19`, the number is the hex size) |
+| `data/map.json` | world country raster (0.5°), `data/cities.json` real city names used for territory names |
+| `test/` | `sim.js` AI-only games must finish; `flow.js` one human turn through the buttons; `shots.js` phone screenshots |
+| `legacy/` | the previous real-time version, kept for parts (also on the `legacy-v1` branch) |
 
-## 화면 구성 (렌더링)
-- **지도 3겹**: ① 칸마다 1픽셀인 영토 색 레이어를 부드럽게 확대(국경이 번지는 띠로 보임) ② 고해상도 지형 음영 + 지역·국경선 ③ 고해상도 바다(수심 그라데이션, 해안 잉크선, 물결선, 30° 경위선). ②③은 시작할 때 한 번만 만들고(`buildArt`), 해안선과 경계선은 마스크를 4배 확대한 뒤 임계값으로 잘라 매끄럽게 만듭니다. 폰은 3배, 느린 기기는 ②를 생략합니다.
-- **효과**: 막 점령한 칸의 반짝임, 떠다니는 구름 그림자, 화면 가장자리 비네트, 라운드 정산 때 별이 점수판으로 날아감, 승리 시 색종이, 수도를 잃으면 화면 흔들림.
-- **스프라이트**: 벡터로 그린 병사에 어두운 외곽선과 위쪽 조명을 입힌 스티커 스타일(`unitImg`). 도시는 에나멜 핀 모양.
-- **아이콘**: 이모지 대신 직접 그린 24×24 아이콘 세트(`ICON`)를 HUD(인라인 SVG)와 지도(Path2D)에서 같이 씁니다. 문자열 속 ⭐⚔🛡 등은 `emo()`가 아이콘으로 바꿉니다.
-- **타이틀 화면**: 로그인 화면 뒤에서 AI끼리의 실제 전투가 돌아가고 카메라가 격전지를 순회합니다.
-- **조언자**: 내 나라 지도자 초상화가 말풍선으로 지금 할 일을 알려줍니다.
-
-## 멀티플레이
-두 가지 연결 방식이 있고, 게임이 열린 위치에 따라 자동으로 고릅니다.
-- **claude.ai 아티팩트 안**: claude.ai `room`(실시간)과 `db`(순위표), claude.ai 계정 로그인.
-- **GitHub Pages 등 그 밖의 곳**: Firebase(프로젝트 `worldbattle-85006`, Realtime Database europe-west1). Google 로그인 또는 익명 게스트, 순위표는 `scores/{uid}`. 주소 끝에 `#방이름`을 붙이면(예: `…/Worldbattle/#friends`) 그 링크를 연 사람끼리만 같은 방에 모입니다. 붙이지 않으면 `lobby` 방입니다.
-- 보안 규칙은 [database.rules.json](database.rules.json)에 있습니다(각자 자기 순위표 행만 쓰기, 방 메시지 크기 제한).
-
-claude.ai 아티팩트의 `room` 기능으로 동작하는 **락스텝** 방식입니다.
-- 시뮬레이션은 시드 기반 난수와 엔진 간 결과가 같은 연산(`+ - * /`, `Math.sqrt`)만 써서 완전히 결정적입니다.
-- 방장은 틱 번호와 최근 명령만 브로드캐스트하고, 모든 참가자가 같은 시뮬레이션을 돌립니다. 참가자 명령은 presence로 방장에게 갑니다.
-- 50틱마다 상태 해시를 비교해 어긋나면 알립니다. 방장이 나가면 남은 사람이 이어받습니다.
-- 사람이 아무도 플레이하고 있지 않은 판(AI끼리의 판, 또는 사람 나라가 전부 멸망한 판)에 누가 들어오면 바로 새 게임을 엽니다. 사람이 아직 싸우고 있으면 관전하며 다음 판을 기다립니다.
-- 아티팩트 밖(파일로 열기, GitHub Pages 등)에서는 `room`이 없어서 혼자 하는 모드로 돌아갑니다.
-
-## 목소리
-[audio/README.md](audio/README.md)에 성우 녹음을 넣는 방법이 있습니다. 녹음이 없으면 기기에서 가장 자연스러운 음성(Natural·Neural·Premium)을 자동으로 고릅니다. Windows·Mac의 Edge 브라우저는 Microsoft Natural 음성을 제공해서 가장 자연스럽게 들립니다.
-
-## 구조
-```
-index.html          빌드 결과 (한 파일로 완결, 이것만 있으면 실행됨)
-src/template.html   게임 소스 (HTML/CSS/JS)
-data/map.json       0.5° 격자 국가 래스터 (world-atlas 50m → RLE)
-data/cities.json    실제 도시 [칸, 한국어 이름, 수도 여부, 인구 등급]
-tools/build.js      template + data → index.html
-tools/raster.js     국경 데이터 → map.json
-tools/cities.js     Natural Earth 도시 → cities.json
-test/sim.js         봇끼리 전체 경기 시뮬레이션 (판 길이 측정)
-test/mp.js          가짜 room으로 탭 2개 멀티 동기화·방장 인계 테스트
-test/lobbyrow.js    대기실 조합 고르기(혼자·멀티) 테스트
-test/mp_decline.js  멀티 중 쇠퇴 동기화 테스트
-test/sw.js          스몰 월드 규칙 시뮬레이션(라운드 점수 로그)
-test/restart.js     빈 판 재시작·관전 대기·연구 선택 UI 테스트
-test/fakefirebase.js 테스트용 가짜 Firebase SDK(탭끼리 공유)
-test/mp_firebase.js  Firebase 방식 멀티 동기화 테스트
-test/board_firebase.js Google 로그인·점수 저장·순위표 테스트
-test/mockroom.js    BroadcastChannel 기반 가짜 room/user capability
-test/perf.js        확대 단계별 프레임 렌더링 시간 측정
-audio/              목소리 팩 (LINES.md 대사 목록, README.md 넣는 방법)
-```
-
-## 빌드 / 테스트
-```bash
-npm install
-npm run build        # index.html 생성
-npm run test:sim     # Playwright로 경기 5판 시뮬레이션
-npm run test:mp      # 메시지 30% 유실 상태에서 멀티 동기화 테스트
-```
-데이터를 다시 만들려면 Natural Earth `ne_50m_populated_places.geojson`을 `ne/`에 넣고 `npm run data:map`, `npm run data:cities`를 실행합니다.
-
-## 데이터 출처
-- 국경: [world-atlas](https://github.com/topojson/world-atlas) (Natural Earth 기반)
-- 도시: [Natural Earth](https://www.naturalearthdata.com/) 1:50m populated places (퍼블릭 도메인)
-- 국가 한국어 이름: [i18n-iso-countries](https://github.com/michaelwittig/node-i18n-iso-countries)
+## Pieces
+Classic Risk miniatures drawn in SVG: infantry = 1, cavalry = 5, artillery = 10. A territory shows up to three
+figures and its exact count on a badge. One symbol per piece serves every player (the plastic colour is `currentColor`).
