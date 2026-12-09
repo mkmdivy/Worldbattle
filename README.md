@@ -35,6 +35,7 @@ figures and its exact count on a badge. One symbol per piece serves every player
 - Tap your land, then where to send (or drag). Troops march over your own land; on arrival Risk dice decide (3 vs 2, a capital defends with 3, ties to the defender).
 - Take an enemy capital and their whole empire is yours.
 - Cannons: a land with 10+ troops shells enemies up to 2 hexes away every ~3 s (50% to kill one), backing up attacks first.
+- ⬇ Gather: with one of your lands selected, every connected land sends its troops there (nearest first, up to 99).
 - 🤖 Auto: your borders attack when win chance ≥ 75% and back-line stacks move to the front; manual orders still work.
 - A match lasts 15 minutes: 60% of the world or last one standing wins early, otherwise most land wins.
 - AI: easy / normal / hard. `node test/sim.js 3 normal` runs AI-only games; `node test/flow.js` plays a little as a human.
