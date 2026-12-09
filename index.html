@@ -130,7 +130,8 @@ body.idle .hud{display:none!important}
 #msg .big{font-size:32px}
 #acts{margin:0;flex:none}
 #acts .btn{min-height:52px;padding:0 14px;font-size:17px;flex:none}
-#sendB{min-width:76px}
+#sendB{min-width:70px}#autoB{min-width:64px;padding:0 10px!important}#autoB.on{background:#3f9e4f;color:#fff;box-shadow:0 4px 0 #2a6e36}
+@media (max-width:380px){#msg small{display:none}}
 #cd{position:fixed;inset:0;z-index:18;display:grid;place-items:center;pointer-events:none;font:700 120px var(--f);color:#fff;text-shadow:0 6px 0 rgba(0,0,0,.25),0 0 30px rgba(0,0,0,.4)}
 #cd span{animation:cdA .9s ease-out forwards}@keyframes cdA{0%{transform:scale(2);opacity:0}20%{transform:scale(1);opacity:1}100%{transform:scale(.8);opacity:0}}
 #turn .clock{font-variant-numeric:tabular-nums}
@@ -142,7 +143,7 @@ body.idle .hud{display:none!important}
 <div id="players" class="hud"></div>
 <div id="goal" class="hud"><span id="goalT"></span><span class="bar"><i></i></span></div>
 <div id="zoom" class="hud"><button id="zHome" type="button" aria-label="My capital">🏰</button><button id="zIn" type="button" aria-label="Zoom in">+</button><button id="zOut" type="button" aria-label="Zoom out">−</button></div>
-<div id="card" class="hud"><div id="msg"></div><div id="acts"><button class="btn" id="selX" type="button" hidden>✕</button><button class="btn go" id="sendB" type="button"></button></div></div>
+<div id="card" class="hud"><div id="msg"></div><div id="acts"><button class="btn" id="selX" type="button" hidden>✕</button><button class="btn" id="autoB" type="button"></button><button class="btn go" id="sendB" type="button"></button></div></div>
 <div id="toast"></div><div id="cd"></div>
 <div id="title" class="ov"><div class="box">
   <svg class="logo" viewBox="0 0 120 120"><use href="#logo"/></svg>
@@ -167,6 +168,7 @@ const T={
  you:['You','나'],names:['Blue|Red|Green|Gold','파랑|빨강|초록|노랑'],neutral:['Neutral','중립'],
  idle:['Tap your land, then tap where to send','내 땅을 누르고, 보낼 곳을 누르세요'],
  idleSub:['or drag from your land to the target','또는 내 땅에서 목적지까지 끌어 놓기'],
+ autoOn:['🤖 Auto on: your borders attack when the odds are good, and back-line troops move up','🤖 자동 켬: 이길 만한 곳은 국경 병력이 알아서 공격하고, 후방 병력은 전선으로 이동해요'],autoOff:['🤖 Auto off','🤖 자동 끔'],
  selSub:['+{0}/min · tap a glowing hex','분당 +{0} · 빛나는 칸을 누르세요'],
  all:['All','전부'],half:['Half','절반'],
  perMin:['+{0}/min','분당 +{0}'],lands:['{0} lands','영토 {0}'],
@@ -182,12 +184,16 @@ const T={
  ruleList:[[
   'Everyone plays <b>at the same time</b>. You start on a capital 🏰 with two lands around it. Grey land is <b>neutral</b>.',
   'Your land <b>makes soldiers by itself</b>. Cities ★ make them faster, your capital fastest. Own a whole continent and it grows <b>twice as fast</b>.',
+  '<b>Cannons:</b> a land with <b>10+ troops</b> shows a cannon and shells enemies up to <b>2 hexes away</b> by itself, backing up your attacks first. Each hit has a 50% chance to kill one.',
+  '<b>🤖 Auto</b> (bottom bar): your borders attack on their own when the odds are good, and troops in the back move to the front. You can still give orders yourself.',
   '<b>Tap your land, then tap where to send.</b> Troops march over your own land to the target. You can also drag from one to the other. The button at the bottom right switches between sending all and half.',
   'When they arrive, <b>dice decide the fight</b>: up to 3 attack dice against 2 defence dice (3 in a player\'s capital). Ties go to the defender.',
   '<b>Take an enemy capital and their whole empire is yours.</b> Lose yours and you are out.',
   'A match lasts <b>15 minutes</b>. Win early by holding <b>60% of the world</b> or being the last one standing; when time runs out, <b>most land wins</b>.'],[
   '모두 <b>동시에</b> 움직입니다. 수도 🏰와 주변 두 칸에서 시작하고, 회색 땅은 <b>중립</b>입니다.',
   '내 땅은 <b>저절로 병력을 만듭니다</b>. 도시 ★는 더 빠르고, 내 수도가 가장 빠릅니다. 대륙 전체를 가지면 <b>2배</b>로 늘어납니다.',
+  '<b>대포:</b> 병력이 <b>10 이상</b>인 땅에는 대포가 생기고, <b>2칸 거리</b>의 적을 알아서 포격합니다. 내가 공격 중인 곳을 먼저 지원하고, 한 발마다 50% 확률로 1명을 쓰러뜨립니다.',
+  '<b>🤖 자동</b> (아래 바): 켜면 이길 만한 곳은 국경 병력이 알아서 공격하고, 후방 병력은 전선으로 이동합니다. 직접 명령도 그대로 됩니다.',
   '<b>내 땅을 누르고, 보낼 곳을 누르세요.</b> 병력이 내 땅을 따라 행군합니다. 끌어서 놓아도 됩니다. 오른쪽 아래 버튼으로 전부/절반을 바꿉니다.',
   '도착하면 <b>주사위로 싸웁니다</b>: 공격 최대 3개, 방어 2개(플레이어 수도는 3개). 같은 눈이면 방어자 승.',
   '<b>적의 수도를 빼앗으면 그 제국 전체가 내 것.</b> 내 수도를 잃으면 탈락.',
@@ -336,7 +342,7 @@ const DIFFS={easy:[3.4,.82],normal:[2.2,.7],hard:[1.3,.6]}; // seconds between A
 function newGame(){
   const seats=SEATS.map((k,i)=>({k,i})).filter(x=>x.k!=='off');
   const players=seats.map((x,j)=>({id:j,kind:x.k,slot:x.i,home:-1,took:0,kill:0,next:2+Math.random()*2}));
-  G={np:players.length,players,own:new Int8Array(N).fill(-1),arm:new Int16Array(N),acc:new Float32Array(N),t:0,marches:[],diff:DIFF,over:false,contOwner:[],limit:LIMIT,warned:false};
+  G={np:players.length,players,own:new Int8Array(N).fill(-1),arm:new Int16Array(N),acc:new Float32Array(N),cd:new Float32Array(N),t:0,auto:false,autoNext:0,marches:[],diff:DIFF,over:false,contOwner:[],limit:LIMIT,warned:false};
   const seeds=[];const far=i=>Math.min(...seeds.map(s=>Math.hypot(B.terr[i].x-B.terr[s].x,B.terr[i].y-B.terr[s].y)));
   const pool=[...Array(N).keys()].filter(i=>B.terr[i].city===2&&B.terr[i].nb.length>=3);
   seeds.push(pool[Math.floor(Math.random()*pool.length)]);
@@ -413,10 +419,31 @@ const pName=p=>{if(p<0)return tr('neutral');const q=G.players[p];return q.kind==
 const contName=k=>tr('cont6').split('|')[k];
 const colorP=p=>p>=0?COLORS[G.players[p].slot]:NEUTRAL;
 
+// ================= cannons: a stack of 10+ shells enemies up to 2 hexes away
+const GUN=10,RELOAD=3;
+const R2=[];function ring2(i){if(R2[i])return R2[i];const s=new Set();for(const a of B.terr[i].nb){s.add(a);for(const b of B.terr[a].nb)s.add(b);}s.delete(i);return R2[i]=[...s];}
+function fireCannons(dt){
+  const hit=new Map();for(const m of G.marches){const t=m.path[m.path.length-1];hit.set(t+'|'+m.p,1);}
+  for(let i=0;i<N;i++){const p=G.own[i];if(p<0||G.arm[i]<GUN)continue;G.cd[i]-=dt;if(G.cd[i]>0)continue;G.cd[i]=RELOAD*(.8+Math.random()*.4);
+    let best=-1,bs=0;
+    for(const o of ring2(i)){const q=G.own[o];if(q===p||G.arm[o]<2)continue;
+      let sc;if(q>=0)sc=3+(hit.has(o+'|'+p)?6:0)+(B.terr[o].nb.includes(G.players[p].home)?3:0)+G.arm[o]*.05;   // players: support my attacks, guard home
+      else{if(!hit.has(o+'|'+p))continue;sc=2;}                                                               // neutrals only when I am attacking them
+      sc+=Math.random();if(sc>bs){bs=sc;best=o;}}
+    if(best>=0)shoot(i,best,p);}
+}
+function shoot(a,o,p){const kill=Math.random()<.5;G.shots=(G.shots||0)+1;if(kill&&G.arm[o]>1)G.arm[o]--;
+  const me=ME(),A=B.terr[a],C=B.terr[o];if(Math.abs(C.lx-A.lx)>B.W/2)return;
+  const ball=el('circle',{r:1.3,cx:0,cy:0,fill:'#2a2420',stroke:colorP(p),'stroke-width':.6,class:'mt'},gFx),mx=(A.lx+C.lx)/2,my=Math.min(A.ly,C.ly)-B.R*1.2,dur=520/Math.min(2,SPEED);
+  ball.animate([{transform:`translate(${A.lx}px,${A.ly-4}px)`},{transform:`translate(${mx}px,${my}px)`,offset:.5},{transform:`translate(${C.lx}px,${C.ly}px)`}],{duration:dur,easing:'linear',fill:'forwards'});
+  setTimeout(()=>{ball.remove();const pf=el('circle',{class:'burst',cx:C.lx,cy:C.ly,r:B.R*.35,stroke:kill?'#ff9a3c':'#fff'},gFx);setTimeout(()=>pf.remove(),650);
+    if(kill)floatText(o,'−1','#ffb08a');if((p===me||G.own[o]===me)&&SND.on&&!shoot.q){shoot.q=1;setTimeout(()=>shoot.q=0,250);tone(90,0,.14,'sine',.18,.5);noise(0,.08,.06,300);}},dur);
+}
+
 // ================= AI: every second or two, make the best move it sees
 function threatTo(i,p){let t=0;for(const o of B.terr[i].nb)if(G.own[o]>=0&&G.own[o]!==p)t=Math.max(t,G.arm[o]);return t;}
-function aiAct(p){
-  const minP=DIFFS[G.diff][1],home=G.players[p].home,busy=new Set(G.marches.filter(m=>m.p===p).map(m=>m.path[m.path.length-1]));
+function aiAct(p,minOverride){
+  const minP=minOverride||DIFFS[G.diff][1],home=G.players[p].home,busy=new Set(G.marches.filter(m=>m.p===p).map(m=>m.path[m.path.length-1]));
   const avail=(i,tg)=>{let th=0;for(const o of B.terr[i].nb)if(o!==tg&&G.own[o]>=0&&G.own[o]!==p)th=Math.max(th,G.arm[o]);
     return Math.max(0,G.arm[i]-1-Math.ceil(th*(i===home?1:.5)));};  // keep a guard against the other neighbours
   let best=null,bs=0,full=null,fs=0;
@@ -444,7 +471,8 @@ function frame(now){
   requestAnimationFrame(frame);
   const dt=Math.min(.1,(now-last)/1000)*SPEED;last=now;
   if(!G||!running||G.over){if(G&&G.marches.length&&G.over)placeMarches();return;}
-  G.t+=dt;grow(dt);stepMarches(dt);
+  G.t+=dt;grow(dt);stepMarches(dt);fireCannons(dt);
+  {const me=ME();if(G.auto&&me>=0&&isAlive(me)&&G.t>=G.autoNext){aiAct(me,.75);G.autoNext=G.t+1.8;}}
   const left=G.limit-G.t;if(left<=120&&!G.warned){G.warned=true;toast(esc(tr('twoMin')));sfx.turn();}
   if(left<=0){finish(leader());return;}
   for(const q of G.players){if(q.kind!=='ai'||!isAlive(q.id)||G.over)continue;if(G.t>=q.next){aiAct(q.id);q.next=G.t+DIFFS[G.diff][0]*(.7+Math.random()*.6);}}
@@ -540,7 +568,7 @@ function renderHUD(){
   const html=G.players.map((q,i)=>`<div class="pl${i===me?' cur':''}${isAlive(i)?'':' dead'}" style="--c:${COLORS[q.slot]}"><i style="background:${COLORS[q.slot]}"></i>${esc(pName(i))}<small>${owned(i)}</small></div>`).join('');
   if($('players').dataset.h!==html){$('players').dataset.h=html;$('players').innerHTML=html;}
   const lead=me>=0?me:leader(),mine=lead>=0?owned(lead):0;$('goalT').textContent=`🏆 ${mine}/${goalN()}`;$('goal').querySelector('i').style.width=Math.min(100,mine/goalN()*100)+'%';
-  $('sendB').textContent=tr(G.half?'half':'all');
+  $('sendB').textContent=tr(G.half?'half':'all');$('autoB').textContent='🤖 '+tr(G.auto?'on':'off').toUpperCase();$('autoB').classList.toggle('on',!!G.auto);
   if(me<0){$('msg').textContent='';return;}
   if(G.sel>=0){$('msg').innerHTML=`<span class="big">${G.arm[G.sel]}</span><span><b>${esc(terrName(G.sel))}</b><small>${esc(tr('selSub',Math.round(rate(G.sel)*60)))}</small></span>`;}
   else if(hudSel!==-1)$('msg').innerHTML=`<span>${esc(tr('idle'))}<small>${esc(tr('idleSub'))}</small></span>`;
@@ -595,7 +623,7 @@ function save(clear){try{if(clear){localStorage.removeItem('wb_save3');return;}i
   const arm=[...G.arm];for(const m of G.marches)arm[m.at]+=m.n;   // troops on the road go back home
   localStorage.setItem('wb_save3',JSON.stringify({...G,marches:[],sel:-1,own:[...G.own],arm,acc:[]}));}catch(e){}}
 function load(){try{const s=JSON.parse(localStorage.getItem('wb_save3')||'null');if(!s||!Array.isArray(s.own)||s.own.length!==N)return null;
-  s.own=Int8Array.from(s.own);s.arm=Int16Array.from(s.arm);s.acc=new Float32Array(N);s.marches=[];if(!s.limit)s.limit=LIMIT;return s;}catch(e){return null;}}
+  s.own=Int8Array.from(s.own);s.arm=Int16Array.from(s.arm);s.acc=new Float32Array(N);s.cd=new Float32Array(N);s.marches=[];if(!s.limit)s.limit=LIMIT;return s;}catch(e){return null;}}
 const KINDS=['you','ai','off'];
 function renderSeats(){const k=tr('kind').split('|');$('seats').innerHTML=SEATS.map((s,i)=>`<button class="seat${s==='off'?' off':''}" data-s="${i}" type="button"><i style="background:${COLORS[i]}"></i>${esc(k[KINDS.indexOf(s)])}</button>`).join('');
   $('tPlay').disabled=SEATS.filter(s=>s!=='off').length<2;
@@ -625,7 +653,7 @@ function boot(){
   $('mSpeed').onclick=()=>{SPEED=SPEED>1?1:1.5;applyLang();};
   $('mSound').onclick=()=>{SND.on=!SND.on;saveSnd();applyLang();};$('mMusic').onclick=()=>{SND.music=!SND.music;saveSnd();music(SND.music&&G?'battle':null);applyLang();};
   $('mQuit').onclick=()=>{$('menu').hidden=true;toTitle();};
-  $('sendB').onclick=()=>{if(G){G.half=!G.half;dirty=true;render();}};$('selX').onclick=()=>{if(G){G.sel=-1;dirty=true;render();}};
+  $('autoB').onclick=()=>{if(!G)return;G.auto=!G.auto;G.autoNext=G.t+.3;toast(esc(tr(G.auto?'autoOn':'autoOff')));dirty=true;render();};$('sendB').onclick=()=>{if(G){G.half=!G.half;dirty=true;render();}};$('selX').onclick=()=>{if(G){G.sel=-1;dirty=true;render();}};
   $('eAgain').onclick=()=>{$('end').hidden=true;start(null);};$('eTitle').onclick=()=>{$('end').hidden=true;toTitle();};
   document.addEventListener('pointerdown',()=>{ac();if(SND.music&&!SND.bgm)music(G?'battle':'lobby');},{once:true});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&G&&running&&!G.over)pause(true);});

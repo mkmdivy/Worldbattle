@@ -14,7 +14,9 @@ await tapAt(plan[0]);await p.waitForTimeout(300);await p.screenshot({path:out+'/
 await tapAt(plan[1]);await p.waitForTimeout(250);await p.screenshot({path:out+'/r3_march.png'});
 await p.waitForTimeout(2500);
 const after=await p.evaluate(()=>{const G=window.__wb.G;let n=0;for(const o of G.own)if(o===0)n++;return n;});
+await p.click('#autoB');await p.waitForTimeout(600);await p.screenshot({path:out+'/r6_auto.png'});
 await p.waitForTimeout(15000);await p.screenshot({path:out+'/r4_later.png'});
+const shots=await p.evaluate(()=>document.querySelectorAll('#board circle.mt').length);console.log('cannonballs in flight',shots);
 await p.evaluate(()=>{for(let k=0;k<5;k++)document.getElementById('zOut').click();});await p.waitForTimeout(500);await p.screenshot({path:out+'/r5_world.png'});
 const st=await p.evaluate(()=>{const G=window.__wb.G;return {t:G.t.toFixed(1),own:G.players.map((q,i)=>{let n=0;for(const o of G.own)if(o===i)n++;return n;}),marches:G.marches.length};});
 console.log({plan,before,after,st},errs.slice(0,5));await b.close();srv.close();})();
