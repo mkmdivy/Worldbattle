@@ -28,6 +28,13 @@ Classic Risk miniatures drawn in SVG: infantry = 1, cavalry = 5, artillery = 10.
 figures and its exact count on a badge. One symbol per piece serves every player (the plastic colour is `currentColor`).
 
 
+## Game feel (benchmarks: State.io / Galcon one-gesture control, Candy Crush combos, Clash Royale & Brawl Stars impact, Vampire Survivors reward drip)
+- Matches are played on one region (Europe, S. America, Africa, Asia, Americas, Europe+Africa, or the World) fitted to the phone screen: no panning needed.
+- Lands one tap would probably take glow green; tapping one sends every neighbouring army at once.
+- Captures: white flip, particles, +1 coin flying to the HUD, shake + short hit-stop, vibration, rising-pitch chime.
+- Captures within 3 s chain into a COMBO; each step adds bonus troops (up to +5). Banners for first capture, cities ★, capitals 👑, whole continents.
+- Capitals are shielded for the first minute. Region matches last 7 minutes, the World 15.
+
 ## Rules (current: real time)
 - 238 hex territories named after capitals and big cities (`node tools/board.js` builds `data/board.json`).
 - Everyone plays at once. Each player starts on a real capital 🏰 plus two neighbours; the rest is neutral.
