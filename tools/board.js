@@ -7,8 +7,8 @@ const CITIES=JSON.parse(fs.readFileSync(path.join(root,'data/cities.json'),'utf8
 const W=M.W,H=M.H,ctry=new Int16Array(W*H);
 M.rle.split('|').forEach((row,y)=>{let x=0;for(const t of row.split(',')){const p=t.indexOf('.');const v=parseInt(t.slice(0,p),36),n=parseInt(t.slice(p+1),36);ctry.fill(v,y*W+x,y*W+x+n);x+=n;}});
 const META=M.meta; // [ko, a2, en]
-const R=+(process.argv[2]||15.5);          // hex radius in raster pixels (2 px per degree)
-const HW=Math.sqrt(3)*R,VH=1.5*R,MINLAND=+(process.argv[3]||.45);
+const R=+(process.argv[2]||10);          // hex radius in raster pixels (2 px per degree)
+const HW=Math.sqrt(3)*R,VH=1.5*R,MINLAND=+(process.argv[3]||.5);
 // the board leaves out the polar north and the far south: rows above 72°N and below 50°S
 const Y0=(M.LAT0-72)/M.STEP,Y1=(M.LAT0+50)/M.STEP;
 // continents (Risk style); anything unlisted is Asia
@@ -39,10 +39,10 @@ for(const h of hexes){if(!h.keep)continue;let best=0,bc=0;for(const [c,n] of h.c
   const m=META[best-1];terr.push({...h,c:best-1,a2:m[1],land:h.land/h.tot});delete terr[terr.length-1].cnt;}
 // names: the biggest real city inside the hex, else the country
 const cityIn=new Map();
-for(const [cell,ko,cap,rk,en] of CITIES){const x=cell%W+.5,y=Math.floor(cell/W)+.5;for(let i=0;i<terr.length;i++){if(inHex(terr[i],x,y)){const b=cityIn.get(i);if(!b||rk+(cap?6:0)>b.rk)cityIn.set(i,{rk:rk+(cap?6:0),en,ko});break;}}}
+for(const [cell,ko,cap,rk,en] of CITIES){const x=cell%W+.5,y=Math.floor(cell/W)+.5;for(let i=0;i<terr.length;i++){if(inHex(terr[i],x,y)){const b=cityIn.get(i),sc=rk+(cap?40:0);if(!b||sc>b.sc)cityIn.set(i,{sc,rk,cap:cap?1:0,en,ko});break;}}}
 for(const t of terr){let sx=0,sy=0,n=0;for(let y=Math.floor(t.cy-R);y<=Math.ceil(t.cy+R);y++)for(let x=Math.floor(t.cx-HW/2);x<=Math.ceil(t.cx+HW/2);x++){if(y<0||y>=H||x<0||x>=W||!ctry[y*W+x]||!inHex(t,x+.5,y+.5))continue;sx+=x+.5;sy+=y+.5;n++;}
   t.lx=n?sx/n:t.cx;t.ly=n?sy/n:t.cy;const k=.55;t.lx=t.cx+(t.lx-t.cx)*k;t.ly=t.cy+(t.ly-t.cy)*k;}
-const out=terr.map((t,i)=>{const m=META[t.c],cy=cityIn.get(i);return {id:i,q:t.q,r:t.r,x:+t.cx.toFixed(1),y:+t.cy.toFixed(1),lx:+t.lx.toFixed(1),ly:+t.ly.toFixed(1),a2:t.a2,country:[m[2],m[0]],name:cy?[cy.en,cy.ko]:[m[2],m[0]],cont:contOf(t.a2),nb:[]};});
+const out=terr.map((t,i)=>{const m=META[t.c],cy=cityIn.get(i);return {id:i,q:t.q,r:t.r,x:+t.cx.toFixed(1),y:+t.cy.toFixed(1),lx:+t.lx.toFixed(1),ly:+t.ly.toFixed(1),a2:t.a2,country:[m[2],m[0]],name:cy?[cy.en,cy.ko]:[m[2],m[0]],city:cy?(cy.cap?2:cy.rk>=62?1:0):0,cont:contOf(t.a2),nb:[]};});
 // neighbours on the hex grid (odd rows shifted right)
 const at=new Map(out.map(t=>[t.q+','+t.r,t.id]));
 const dirs=r=>r%2?[[1,0],[-1,0],[0,-1],[1,-1],[0,1],[1,1]]:[[1,0],[-1,0],[-1,-1],[0,-1],[-1,1],[0,1]];
@@ -61,7 +61,7 @@ const par=[...Array(nc).keys()],find=i=>par[i]===i?i:(par[i]=find(par[i]));
 for(const [a,b] of lanes){par[find(comp[a])]=find(comp[b]);}
 for(const [d,a,b] of [...best.values()].sort((u,v)=>u[0]-v[0])){const x=find(comp[a]),y=find(comp[b]);if(x!==y){par[x]=y;link(a,b);}}
 // continents: territories and Risk-style bonus
-const conts=CONT.map((c,k)=>{const ids=out.filter(t=>t.cont===k).map(t=>t.id);return {key:c[0],name:[c[1],c[2]],ids,bonus:Math.max(2,Math.round(ids.length/2.6))};});
+const conts=CONT.map((c,k)=>{const ids=out.filter(t=>t.cont===k).map(t=>t.id);return {key:c[0],name:[c[1],c[2]],ids,bonus:Math.max(2,Math.round(ids.length/3))};});
 const board={W,H,R,y0:Y0,y1:Y1,hw:+HW.toFixed(3),lat0:M.LAT0,step:M.STEP,terr:out,lanes,conts};
 fs.writeFileSync(path.join(root,'data/board.json'),JSON.stringify(board));
 console.log('R',R,'territories',out.length,'lanes',lanes.length,'masses',nc,conts.map(c=>c.key+':'+c.ids.length+'(+'+c.bonus+')').join(' '));

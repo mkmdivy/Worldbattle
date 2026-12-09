@@ -26,3 +26,12 @@ Play: open `index.html` through a web server (GitHub Pages serves it as is). The
 ## Pieces
 Classic Risk miniatures drawn in SVG: infantry = 1, cavalry = 5, artillery = 10. A territory shows up to three
 figures and its exact count on a badge. One symbol per piece serves every player (the plastic colour is `currentColor`).
+
+
+## Rules (current)
+- 238 hex territories (`node tools/board.js` builds `data/board.json`), named after capitals and big cities.
+- Each player starts on a real capital ★ with a castle, plus two neighbours; the rest of the world is neutral.
+- Deploy → Attack → Move, classic dice (3 vs 2; a player's home capital defends with 3).
+- +1 army per capital city held, continent bonuses, cards.
+- Taking an enemy's home capital hands you their whole empire. Win at 60% of the world or the last one standing.
+- Seats: You / Friend (pass the phone) / AI / Off. Sound effects and music can be switched off in the menu.

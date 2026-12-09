@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');const serve=require('./serve');const out=process.argv[2]||'/tmp';
 (async()=>{const srv=await serve();const b=await chromium.launch();
 const p=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true});const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text());});
-await p.addInitScript(()=>{try{localStorage.setItem('wb_seen','1')}catch(e){}});
+await p.addInitScript(()=>{try{localStorage.setItem('wb_seen2','1');localStorage.setItem('wb_seats','["you","ai","ai","ai"]');localStorage.setItem('wb_snd','{"on":false,"music":false}')}catch(e){}});
 await p.goto(srv.url);await p.waitForTimeout(2500);await p.screenshot({path:out+'/s1_title.png'});
 await p.click('#tPlay');await p.waitForTimeout(900);await p.screenshot({path:out+'/s2_deploy.png'});
 // place everything on a border territory, then attack

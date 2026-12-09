@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');const serve=require('./serve');const out=process.argv[2]||'/tmp';
 (async()=>{const srv=await serve();const b=await chromium.launch();
 const p=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true});const errs=[];p.on('pageerror',e=>errs.push(e.message));
-await p.addInitScript(()=>{try{localStorage.setItem('wb_seen','1')}catch(e){}});
+await p.addInitScript(()=>{try{localStorage.setItem('wb_seen2','1');localStorage.setItem('wb_seats','["you","ai","ai","ai"]');localStorage.setItem('wb_snd','{"on":false,"music":false}')}catch(e){}});
 await p.goto(srv.url);await p.waitForTimeout(1800);await p.click('#tPlay');await p.waitForTimeout(600);
 const click=t=>p.evaluate(t=>{for(const b of document.querySelectorAll('#acts .btn'))if(b.textContent===t){b.click();return true;}return false;},t);
 const pair=await p.evaluate(()=>{const W=window.__wb,G=W.G,B=W.B();let best=null;for(let i=0;i<B.terr.length;i++){if(G.own[i]!==0)continue;for(const o of B.terr[i].nb)if(G.own[o]!==0&&(!best||G.arm[o]<G.arm[best[1]]))best=[i,o];}
