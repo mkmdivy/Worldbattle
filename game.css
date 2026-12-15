@@ -260,3 +260,6 @@ dialog.wide{width:min(720px,calc(100vw - 28px))}
 @media(min-aspect-ratio:1/1) and (max-height:490px){#duel{height:35px;font-size:16px}#launch{gap:6px;bottom:3vh}#brand{width:44vh}#tCont{left:auto;right:calc(100% + 6px);bottom:49px;transform:none;font-size:12px;white-space:normal;max-width:23vw}}
 @media(max-height:380px) and (min-aspect-ratio:1/1){#brand{width:36vh}#launch{gap:4px}.slate{min-height:29px}}
 @media(max-aspect-ratio:1/1){#launch{bottom:max(3dvh,var(--safe-b));gap:10px}#duel{height:clamp(44px,6dvh,57px)}}
+.volume{display:grid;align-items:center;grid-template-columns:74px 1fr 38px;gap:12px;padding:8px 0;color:#e5f4ff;font-size:17px}
+.volume input{width:100%;min-width:0;accent-color:#ffc13b;cursor:pointer}
+.volume output{text-align:right;color:#ffe794}

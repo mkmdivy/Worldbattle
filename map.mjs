@@ -6,7 +6,7 @@ const shade=['#aad463','#e1b06a','#e5f3fc','#85c974']
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
 export const ART={}
 export async function preload(){
-  const sheets=['kingdoms','captains','legends','units','icons','ground','sea','impact']
+  const sheets=['kingdoms','captains','legends','units','icons','ground','sea','impact','towns']
   await Promise.all(sheets.map(async key=>{const img=new Image();img.src='art/'+key+'.webp';await img.decode();ART[key]=img}))
 }
 const poly=(r,cut=.077)=>{
@@ -35,12 +35,10 @@ function type(c,text,x,y,size,color='#fff',stroke='#133051',line=3){
   c.fillStyle=color;c.fillText(text,x,y)
 }
 function decoration(t){
-  if(t.ground===1)return ['legends',13]
-  if(t.ground===2)return t.id%3===0?['kingdoms',14]:['legends',14]
-  if(t.ground===3)return ['legends',12]
-  return t.id%3===0?['legends',15]:['kingdoms',13]
+  const n=t.ground===1?9:t.ground===2?(t.id%3===0?10:12):t.ground===3?(t.id%9===0?15:8):[11,13,6,11][t.id%4]
+  return ['towns',n]
 }
-function prop(t){return t.spec==='range'?['legends',8]:t.spec==='fort'?['legends',9]:t.spec==='mine'?['legends',11]:decoration(t)}
+function prop(t){return t.spec==='range'?['towns',4]:t.spec==='fort'?['towns',5]:t.spec==='mine'?['towns',7]:decoration(t)}
 export class BattleMap{
   constructor(canvas,world,raster,action){
     this.canvas=canvas;this.c=canvas.getContext('2d',{alpha:false});this.world=world;this.action=action
@@ -264,7 +262,7 @@ export class BattleMap{
       const p=tiles[l],q=tiles[r];c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x,q.y)
       c.strokeStyle='#16507866';c.lineWidth=1.5;c.stroke();c.setLineDash([.5,1.35]);c.lineWidth=.4;c.strokeStyle='#fff9c8';c.stroke();c.setLineDash([])
       if(R>24&&dist(p,q)>26){const k=.54+Math.sin(stamp/1500+l)*.055
-        drawArt(c,'kingdoms',15,p.x+(q.x-p.x)*k,p.y+(q.y-p.y)*k+Math.sin(stamp/340)*.2,5.4)
+        drawArt(c,'towns',14,p.x+(q.x-p.x)*k,p.y+(q.y-p.y)*k+Math.sin(stamp/340)*.2,5.4)
       }
     }
     for(const i of vis){
@@ -303,21 +301,29 @@ export class BattleMap{
       const t=tiles[i],p=g.own[i],who=g.players[p],slot=who?.slot,cap=g.capital(i),mine=p>=0&&p===g.human
       let {x,y}=this.point(t)
       if(R<12){
-        if(cap)drawArt(c,'kingdoms',4+slot,x,y-2,Math.max(12,R*1.6))
+        if(cap)drawArt(c,'towns',slot,x,y-2,Math.max(12,R*1.6))
         else if(p>=0){c.beginPath();c.arc(x,y,2,0,Math.PI*2);c.fillStyle='#fff';c.fill()}
         continue
       }
-      const size=cap?R*1.12:t.spec==='wild'?R*.64:R*.78
-      let art=cap?['kingdoms',4+slot]:prop(t)
+      const size=cap?R*1.26:p>=0?R*.91:t.spec==='wild'?R*.72:R*.92
+      let art=cap?['towns',slot]:prop(t)
       if(p>=0&&!cap){art=['units',slot*4+stackType(this.world,i,g.arm[i])]}
-      let py=y-R*(large?.19:.14)
-      if(detail&&p>=0&&t.spec!=='wild'&&!cap){const propArt=prop(t);drawArt(c,...propArt,x-R*.34,y-R*.23,R*.54);x+=R*.15}
-      if(detail&&p<0&&t.spec!=='wild'){const [k,j]=decoration(t);drawArt(c,k,j,x+R*.35,y-R*.19,R*.42)}
+      let py=y-R*(large?(cap?.30:.23):.17)
+      if(detail&&p>=0&&t.spec!=='wild'&&!cap){const propArt=prop(t);drawArt(c,...propArt,x-R*.36,y-R*.26,R*.61);x+=R*.19}
+      if(detail&&p<0&&t.spec!=='wild'&&t.id%3===1){const [k,j]=decoration(t);drawArt(c,k,j,x+R*.35,y-R*.19,R*.42)}
       shadow(c,x,py+size*.35,size*.34,size*.085)
       const bounce=p>=0&&!cap&&this.motion?Math.sin(stamp/345+i)*Math.min(R*.018,1.25):0
-      if(cap||p>=0||R>23||t.spec!=='wild')drawArt(c,...art,x,py+bounce,size,!cap&&p>=0&&slot%2===1)
+      if(cap||p>=0||R>23||t.spec!=='wild'){
+        c.save()
+        if(large){c.shadowColor='#18281b65';c.shadowBlur=3;c.shadowOffsetY=3}
+        if(large&&p>=0&&!cap&&g.arm[i]>=15){
+          const hero=realms[who.hero]
+          drawArt(c,hero[3],hero[4],x,py+bounce,size*1.09,slot%2===1)
+        }else drawArt(c,...art,x,py+bounce,size,!cap&&p>=0&&slot%2===1)
+        c.restore()
+      }
       if(cap&&mine&&detail){
-        const yy=y-R*.92+Math.sin(stamp/310)*2
+        const yy=y-R*1.12+Math.sin(stamp/310)*2
         c.fillStyle='#ffda47';c.strokeStyle='#6b3f14';c.lineWidth=1.4
         c.beginPath();c.moveTo(x-7,yy-5);c.lineTo(x+7,yy-5);c.lineTo(x,yy+3);c.closePath();c.fill();c.stroke()
       }
@@ -388,7 +394,7 @@ export class BattleMap{
         const bounce=this.motion?Math.abs(Math.sin(now*.016+j*1.8))*size*.11:0
         if(j===0&&!sea&&(m.n>=6||g.capital(m.at))){
           const hero=realms[g.players[m.p].hero];drawArt(c,hero[3],hero[4],x,y-bounce-size*.21,size*1.15,b.x<a.x)
-        }else drawArt(c,sea?'kingdoms':'units',sea?15:slot*4+m.kind,x,y-bounce-size*.15,size,b.x<a.x)
+        }else drawArt(c,sea?'towns':'units',sea?14:slot*4+m.kind,x,y-bounce-size*.15,size,b.x<a.x)
         if(j===0)type(c,''+m.n,x,y+size*.35,clamp(size*.44,12,17),'#fff',EDGE[slot],4)
       }
     }
