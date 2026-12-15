@@ -127,6 +127,25 @@ export const cost=(p,k)=>p.level[k]>=4?Infinity:[25,55,100,170][p.level[k]]
 export const HARD=99
 export const stackType=(world,i,count)=>world.cells[i].spec==='range'?1:world.cells[i].spec==='fort'?2:count>=18?3:0
 const pick=(arr,rng)=>arr[Math.floor(arr.length*rng())]
+export function marchRate(g,m){
+  const cells=g.world.cells
+  const duration=Math.min(3,Math.max(.66,dist(cells[m.at],cells[m.path[0]])/17.32*.91))
+  return (m.rush?1.5:1)*(g.perk(g.players[m.p],'horse')?1.25:1)*(g.frenzy?1.3:1)/duration
+}
+export function marchProgress(g,m,now,remainder,history){
+  const remote=g.duel&&g.human>0,rate=marchRate(g,m)
+  const elapsed=remote?Math.min(.3,Math.max(0,(now-(g.frameAt??now))/1000)):remainder
+  let k=Math.min(1,m.k+elapsed*rate)
+  if(!remote)return k
+  const last=history.get(m.uid)
+  if(last?.at===m.at){
+    const dt=Math.max(0,Math.min(.12,(now-last.now)/1000))
+    const predicted=Math.min(k+.06,last.k+dt*rate)
+    k=Math.max(last.k,Math.min(1,k+(predicted-k)*Math.exp(-dt/.08)))
+  }
+  history.set(m.uid,{at:m.at,k,now})
+  return k
+}
 export class Match{
   constructor(world,options={},rand=Math.random){
     this.world=world;this.rng=rand;this.emit=()=>{}
@@ -141,6 +160,8 @@ export class Match{
     const seeds=[]
     const first=this.map.set.has(options.spawn)?{i:options.spawn,code:world.cells[options.spawn].code}:lottery(this.map,rand)
     const slots=options.slots||[0,1,2,3]
+    this.royale=slots.length>4
+    if(this.royale)this.map.goal=this.map.ids.length
     for(let id=0;id<slots.length;id++){
       let i=first.i,code=first.code
       if(id>0){
@@ -151,7 +172,7 @@ export class Match{
         code=world.cells[i].code
       }
       seeds.push(i)
-      this.players.push({id,assist:true,split:false,slot:slots[id],code,hero:heroOf(code),home:i,capital:i,alive:true,took:0,kills:0,coins:40,level:[0,0,0],next:2.5+rand()*2,upgradeAt:9+rand()*9,boost:id===0&&options.bonus==='double',maxLands:1})
+      this.players.push({id,bot:this.duel?id>=(options.humans??2):id!==this.human,assist:true,split:false,slot:slots[id],code,hero:heroOf(code),home:i,capital:i,alive:true,took:0,kills:0,coins:40,level:[0,0,0],next:2.5+rand()*2,upgradeAt:9+rand()*9,boost:id===0&&options.bonus==='double',maxLands:1})
       this.own[i]=id;this.arm[i]=18
     }
     // When the capital is an island with one link, take a second tile through its neighbor.
@@ -342,8 +363,7 @@ export class Match{
   advance(dt){
     const arrivals=[]
     for(const m of this.marches){
-      const dur=Math.min(3,Math.max(.66,dist(this.world.cells[m.at],this.world.cells[m.path[0]])/17.32*.91))
-      m.k+=dt/dur*(m.rush?1.5:1)*(this.perk(this.players[m.p],'horse')?1.25:1)*(this.frenzy?1.3:1)
+      m.k+=dt*marchRate(this,m)
       if(m.k>=1)arrivals.push(m)
     }
     // Resolve synchronized arrivals from multiple source tiles as one attack.
@@ -360,7 +380,7 @@ export class Match{
     for(const m of arrivals){
       if(!this.players[m.p].alive)continue
       const i=m.path[0]
-      if(this.own[i]===m.p&&m.path.length>1){m.at=m.path.shift();m.k=0;continue}
+      if(this.own[i]===m.p&&m.path.length>1){m.at=m.path.shift();m.k=Math.min(.99,m.k-1);continue}
       const index=this.marches.indexOf(m);if(index===-1)continue
       this.marches.splice(index,1)
       if(this.own[i]===m.p)this.arm[i]=Math.min(HARD,this.arm[i]+m.n)
@@ -382,7 +402,7 @@ export class Match{
     this.event('support',{i,j,id,hit})
   }
   act(id){
-    const p=this.players[id],isUser=this.duel||id===this.human,d=DIFF.indexOf(this.diff)
+    const p=this.players[id],isUser=this.duel?!p.bot:id===this.human,d=DIFF.indexOf(this.diff)
     p.next=this.t+(isUser?3.9:[4.8,3.8,2.55][d])*(.84+this.rng()*.3)*(this.frenzy?.53:1)
     const candidates=new Set(),back=[]
     for(const i of this.map.ids)if(this.own[i]===id){
@@ -425,7 +445,7 @@ export class Match{
     this.advance(dt);this.resolvePlans();this.count()
     for(const p of this.live){
       p.coins+=dt*this.income(p)
-      if(!this.duel&&p.id!==this.human&&this.t>=p.upgradeAt){
+      if((this.duel?p.bot:p.id!==this.human)&&this.t>=p.upgradeAt){
         let k=p.level.indexOf(Math.min(...p.level));this.upgrade(p.id,k)
         p.upgradeAt=this.t+10+this.rng()*14
       }
@@ -440,9 +460,10 @@ export class Match{
     if(!s||s.version!==4||!s.state||!Object.hasOwn(MODES,s.state.region))return null
     const g=Object.create(Match.prototype)
     Object.assign(g,s.state,{world,map:makeRegion(world,s.state.region),rng:rand,emit:()=>{}})
-    if(!Array.isArray(g.players)||g.players.some(p=>p?.plan&&(!g.map.set.has(p.plan.source)||!g.map.nb[p.plan.source].includes(p.plan.target))) ||!Number.isInteger(g.human)||g.human< -1||g.human>=g.players.length||![g.acc,g.cd,g.own,g.arm].every(a=>Array.isArray(a)&&a.length===world.cells.length)||!Array.isArray(g.contOwner)||g.players.length>4||g.players.length<2||!Array.isArray(g.marches)||g.own?.length!==world.cells.length||g.arm?.length!==g.own.length||!Number.isFinite(g.t)||g.t<0||g.over||!g.players.every((p,id)=>p&&id===p.id&&world.cards[p.code]&&heroOf(p.code)===p.hero&&Array.isArray(p.level)&&p.level.length===3&&p.level.every(v=>Number.isInteger(v)&&v>=0&&v<=4)&&Number.isFinite(p.coins)&&Number.isInteger(p.slot)&&p.slot>=0&&p.slot<=3&&(!p.alive||g.own[p.home]===p.id)))return null
+    if(!Array.isArray(g.players)||g.players.some(p=>p?.plan&&(!g.map.set.has(p.plan.source)||!g.map.nb[p.plan.source].includes(p.plan.target))) ||!Number.isInteger(g.human)||g.human< -1||g.human>=g.players.length||![g.acc,g.cd,g.own,g.arm].every(a=>Array.isArray(a)&&a.length===world.cells.length)||!Array.isArray(g.contOwner)||g.players.length>24||g.players.length<2||!Array.isArray(g.marches)||g.own?.length!==world.cells.length||g.arm?.length!==g.own.length||!Number.isFinite(g.t)||g.t<0||g.over||!g.players.every((p,id)=>p&&id===p.id&&world.cards[p.code]&&heroOf(p.code)===p.hero&&Array.isArray(p.level)&&p.level.length===3&&p.level.every(v=>Number.isInteger(v)&&v>=0&&v<=4)&&Number.isFinite(p.coins)&&Number.isInteger(p.slot)&&p.slot>=0&&p.slot<24&&(!p.alive||g.own[p.home]===p.id)))return null
     if(g.map.ids.some(i=>!(g.arm[i]>=1&&g.arm[i]<=HARD&&Number.isInteger(g.arm[i]))||g.own[i]!==-1&&!g.players[g.own[i]]?.alive))return null
     if(g.marches.some(m=>!m||!Number.isInteger(m.n)||m.n<1||m.n>=HARD||!Number.isFinite(m.k)||!g.players[m.p]?.alive||!g.map.set.has(m.at)||!Array.isArray(m.path)||!m.path.length||m.path.some(i=>!g.map.set.has(i))))return null
+    if(g.royale)g.map.goal=g.map.ids.length
     g.count();g.updateRegions();return g
   }
 }

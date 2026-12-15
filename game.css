@@ -276,3 +276,5 @@ dialog.wide{width:min(720px,calc(100vw - 28px))}
 @media(max-width:930px){#combo{top:calc(var(--safe-t) + 70px);gap:8px;padding:7px 12px}#chainNo{font-size:35px}.chainDetails{width:119px}#chainTitle{font-size:15px}#chainPerk{font-size:13px}}
 @media(max-width:590px) and (orientation:portrait){#combo{top:calc(var(--safe-t) + 113px);left:50%;transform:translateX(-50%)}#match:has(#combo:not([hidden])) #status{top:calc(var(--safe-t) + 182px);font-size:14px;padding:5px 10px}}
 @media(orientation:landscape) and (max-height:650px){#combo{top:calc(var(--safe-t) + 49px);padding:4px 10px;gap:7px}#chainNo{font-size:31px}#chainPerk{display:none}.chainDetails{width:107px}#chainTitle{font-size:14px}#chainTime{font-size:12px}#match:has(#combo:not([hidden])) #status{top:calc(var(--safe-t) + 100px)}}
+#party,#launchParty{width:100%;margin:12px 0 2px;font-size:21px;min-height:51px}
+#party+#host{margin-top:8px;font-size:18px;min-height:43px}
