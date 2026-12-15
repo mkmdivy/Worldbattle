@@ -271,9 +271,9 @@ export class Match{
         for(const k of this.map.ids)if(this.own[k]===foe)this.own[k]=m.p
         this.marches=this.marches.filter(x=>x.p!==foe)
       }
-      this.event('capture',{i,foe,p:m.p,oldCap,before});this.updateRegions()
+      this.event('capture',{i,foe,p:m.p,oldCap,before,at:m.at,sent:m.n,survivors:this.arm[i]});this.updateRegions()
     }else{
-      this.arm[i]=Math.max(1,Math.round(before*(1-impact/wall)));this.event('repel',{i,p:m.p,foe,lost:before-this.arm[i]})
+      this.arm[i]=Math.max(1,Math.round(before*(1-impact/wall)));this.event('repel',{i,p:m.p,foe,at:m.at,sent:m.n,lost:before-this.arm[i]})
     }
   }
   advance(dt){

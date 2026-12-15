@@ -344,7 +344,7 @@ function train(){
   if(p.coins<18){message(tx('골드 18개가 필요합니다.','You need 18 gold.'));return}
   const count=G.recruit(p.id,i)
   if(count<=0){message(tx('이 칸은 병력이 가득 찼습니다.','This stack is full.'));return}
-  effect('level');message(W.cells[i].name[pref.lang]+tx(' · 병력 +',' · Troops +')+count);map.fx({i,type:'repel'});hud(true);save()
+  effect('level');message(W.cells[i].name[pref.lang]+tx(' · 병력 +',' · Troops +')+count);map.fx({i,type:'recruit',count});hud(true);save()
 }
 function hud(force=false){
   if(!G||phase==='selection')return

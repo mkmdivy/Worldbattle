@@ -6,7 +6,7 @@ const shade=['#aad463','#e1b06a','#e5f3fc','#85c974']
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
 export const ART={}
 export async function preload(){
-  const sheets=['kingdoms','captains','legends','units','icons','ground','sea']
+  const sheets=['kingdoms','captains','legends','units','icons','ground','sea','impact']
   await Promise.all(sheets.map(async key=>{const img=new Image();img.src='art/'+key+'.webp';await img.decode();ART[key]=img}))
 }
 const poly=(r,cut=.077)=>{
@@ -210,7 +210,7 @@ export class BattleMap{
   }
   fx(e){
     if(this.effects.length>65)this.effects.shift()
-    if(['capture','repel','support','depart'].includes(e.type))this.effects.push({...e,birth:performance.now()})
+    if(['capture','repel','support','recruit'].includes(e.type))this.effects.push({...e,birth:performance.now()})
   }
   getTile(t,team){
     const key=t.ground+':'+team+':'+t.id%6
@@ -338,6 +338,19 @@ export class BattleMap{
       }
     }
     this.drawMarches(now,R)
+    const target=this.drag?.order&&this.drag.moved?this.hit(this.drag.last.x,this.drag.last.y):this.hover
+    if(active&&target>=0&&g.own[target]!==g.human){
+      const src=this.drag?.order?this.drag.source:sel
+      const n=src>=0?(g.reach(src,g.human).has(target)?g.number(src):0):g.sources(target,g.human).reduce((a,j)=>a+g.number(j),0)
+      if(n){
+        const q=this.point(tiles[target]),xx=clamp(q.x,95,this.w-95),yy=clamp(q.y-R-16,85,this.h-100)
+        const odds=g.odds(target,g.human,n),good=odds>.65,shield=g.shield(target)
+        const mood=shield?['보호 중','Shield']:good?['우세','Strong']:odds<.35?['위험','Risky']:['접전','Close']
+        c.save();c.fillStyle='#061d39ee';c.strokeStyle=shield?'#80cdff':good?'#a0ff83':'#ffaf74';c.lineWidth=2
+        c.beginPath();c.roundRect(xx-89,yy-17,178,34,14);c.fill();c.stroke()
+        type(c,n+'  vs  '+g.arm[target]+'   ·   '+mood[this.lang],xx,yy,16,c.strokeStyle,'',0);c.restore()
+      }
+    }
     this.drawEffects(now,R)
     this.drawMini(now)
     if(this.drag?.order&&this.drag.moved){
@@ -356,13 +369,24 @@ export class BattleMap{
       c.save();c.lineCap='round';c.lineJoin='round';c.strokeStyle=EDGE[slot]+'db';c.lineWidth=5;c.beginPath();c.moveTo(a.x,a.y)
       for(const i of m.path){const p=this.point(tiles[i]);c.lineTo(p.x,p.y)}
       c.stroke();c.lineWidth=2;c.strokeStyle='#fffac9';c.setLineDash([5,6]);c.lineDashOffset=-now/110;c.stroke();c.restore()
+      const goal=this.point(tiles[m.path.at(-1)])
+      if(g.own[m.path.at(-1)]!==m.p&&R>18){
+        c.save();c.translate(goal.x,goal.y)
+        const radius=R*(.74+.05*Math.sin(now/100))
+        c.lineWidth=3;c.strokeStyle='#ff4932';c.shadowColor='#620d19';c.shadowBlur=3
+        for(let l=0;l<4;l++){
+          c.beginPath();c.arc(0,0,radius,-.39,.39);c.stroke()
+          c.fillStyle='#fff9b3';c.beginPath();c.moveTo(radius-6,0);c.lineTo(radius+3,-5);c.lineTo(radius+3,5);c.fill()
+          c.rotate(Math.PI/2)
+        }c.restore()
+      }
       const n=R>35&&!sea?Math.min(3,Math.ceil(m.n/6)):1
       const size=clamp(.65*R,17,51)
       for(let j=n-1;j>=0;j--){
-        const v=clamp(k-j*.12,0,1),x=a.x+(b.x-a.x)*v,y=a.y+(b.y-a.y)*v-Math.sin(v*Math.PI)*R*.15+(j-1)*size*.2
+        const v=clamp(k*.58+k*k*.42-j*.14,0,1),x=a.x+(b.x-a.x)*v,y=a.y+(b.y-a.y)*v-Math.sin(v*Math.PI)*R*.15+(j-1)*size*.2
         shadow(c,x,y+size*.25,size*.36,size*.09)
         const bounce=this.motion?Math.abs(Math.sin(now*.016+j*1.8))*size*.11:0
-        if(j===0&&!sea&&m.n>=8){
+        if(j===0&&!sea&&(m.n>=6||g.capital(m.at))){
           const hero=realms[g.players[m.p].hero];drawArt(c,hero[3],hero[4],x,y-bounce-size*.21,size*1.15,b.x<a.x)
         }else drawArt(c,sea?'kingdoms':'units',sea?15:slot*4+m.kind,x,y-bounce-size*.15,size,b.x<a.x)
         if(j===0)type(c,''+m.n,x,y+size*.35,clamp(size*.44,12,17),'#fff',EDGE[slot],4)
@@ -383,15 +407,32 @@ export class BattleMap{
           c.arc(x+(b.x-x)*u,y+(b.y-y)*u-Math.sin(Math.PI*u)*R*.89,3.8,0,Math.PI*2);c.fill()
         }else if(e.hit){c.globalAlpha=(1-life)*2.65;type(c,'−1',b.x,b.y-23,18,'#ffb798','#6e2629')}
       }else{
-        const capture=e.type==='capture';c.globalAlpha=Math.max(0,1-life)
-        for(let j=0;j<12;j++){
-          const angle=2*Math.PI*j/12,d=Math.sqrt(life)*R*(.58+(j%3)*.16)
-          c.fillStyle=['#fff5b6','#ffce21','#fff'][j%3]
-          c.beginPath();c.arc(x+Math.cos(angle)*d,y+Math.sin(angle)*d+life*life*12,(1-life)*3.2+.65,0,Math.PI*2);c.fill()
+        const capture=e.type==='capture',heal=e.type==='recruit',s=Math.min(108,Math.max(28,R*1.35))
+        const flash=(row,start,duration,scale,dx=0,dy=0)=>{
+          const u=(life-start)/duration
+          if(u<0||u>=1)return
+          c.globalAlpha=Math.min(1,(1-u)*3)
+          drawArt(c,'impact',row*4+Math.floor(u*4),x+dx,y+dy,s*scale)
         }
-        if(life<.52)drawArt(c,'icons',capture?5:0,x,y-R*.23,Math.min(70,R*1.05)*(1-life*.78))
-        if(capture&&e.p===this.g.human){
-          const ty=y-19-life*42;drawArt(c,'icons',4,x-12,ty,21);type(c,this.world.cells[e.i].city?'+6':'+3',x+11,ty,19,'#ffed7d','#603818',4)
+        if(!heal){
+          flash(2,.04,.62,1.15,0,s*.14)
+          flash(0,0,.32,1.52)
+          flash(1,.08,.39,1.46)
+        }
+        if(capture||heal)flash(3,heal?0:.19,.65,1.56)
+        if(R>20&&life>.11){
+          const ty=y-s*(.21+.65*life)
+          c.globalAlpha=Math.min(1,(1-life)*4)
+          if(heal)type(c,'+'+e.count,x,ty,21,'#caffaa','#134926',4)
+          else{
+            const loss=capture?e.before:e.lost
+            type(c,'−'+loss,x,ty,clamp(s*.28,16,27),'#fff4d6','#931e12',4)
+            if(e.p===this.g.human&&life>.29){
+              const gain=this.world.cells[e.i].city?6:3
+              if(capture)drawArt(c,'icons',4,x-16,ty+22,21)
+              type(c,capture?'+'+gain:['격퇴됨','Blocked'][this.lang],x+(capture?9:0),ty+22,16,capture?'#ffde5e':'#ffccb9','#4f211a',3)
+            }
+          }
         }
       }c.restore()
     }
