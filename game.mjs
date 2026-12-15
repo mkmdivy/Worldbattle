@@ -1,7 +1,7 @@
-import {initSound,playFx,duckVoice} from './audio.mjs?v=rush1'
-import {linkRoom,command,duelFrame,receiveFrame} from './duel.mjs?v=rush1'
-import {chainWindow,RUSH,MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs?v=rush1'
-import {BattleMap,preload,TEAM} from './map.mjs?v=rush1'
+import {initSound,playFx,duckVoice} from './audio.mjs?v=rush2'
+import {linkRoom,command,duelFrame,receiveFrame} from './duel.mjs?v=rush2'
+import {chainWindow,RUSH,MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs?v=rush2'
+import {BattleMap,preload,TEAM} from './map.mjs?v=rush2'
 
 const $=id=>document.getElementById(id)
 const shapes={
@@ -63,7 +63,7 @@ function duelMenu(invite=''){
 }
 function connectRoom(code,host){
   disconnect()
-  const url=location.origin+location.pathname+'#join='+code
+  const url=location.origin+location.pathname+'?v=rush2#join='+code
   modal('wait',tx('친구 대전','Online duel'),ico(0),'<div class="duelPair">'+heroArt(0)+'<strong>VS</strong>'+heroArt(1)+'</div><p id="linkState" class="sub">'+tx('연결 중…','Connecting…')+'</p>'+
     (host?'<div id="invite" hidden><strong>'+code+'</strong><input readonly id="url" aria-label="Invite URL"><div class="joinRow"><button class="btn-blue" id="copyLink">'+tx('링크 복사','Copy link')+'</button><button class="gold" id="shareLink">'+tx('초대하기','Share')+'</button></div></div>':'')+
     '<p class="instruction">'+tx('연결이 끝날 때까지 이 창을 열어 두세요.','Keep this window open until the connection is ready.')+'</p>')
@@ -111,6 +111,7 @@ function packet(f){
     return
   }
   if(f.type==='ack'&&phase==='battle'){
+    if(f.op==='follow'&&G.map.set.has(f.i)){showPlan(f.i,f.n);return}
     if(f.n&&f.op==='train'&&G.map.set.has(f.i)){map.fx({i:f.i,count:f.n,type:'recruit'});effect('level')}
     if(f.n&&f.op==='buy')effect('level')
     if(f.n&&['go','gather'].includes(f.op)&&G.map.set.has(f.i))sent(f.i,f.n)
@@ -125,7 +126,7 @@ function packet(f){
   g.frameAt=performance.now()
   if(fresh){localReady=remoteReady=false;newRound({duel:g})}
   if(Array.isArray(f.events))for(const e of f.events){
-    if(!e||!['capture','support','repel','frenzy'].includes(e.type))continue
+    if(!e||!['capture','support','repel','frenzy','follow'].includes(e.type))continue
     if(e.type!=='frenzy'&&(!g.map.set.has(e.i)||e.type==='support'&&!g.map.set.has(e.j)))continue
     if(e.type==='capture'&&(![0,1,-1].includes(e.foe)||e.oldCap&&e.foe===-1))continue
     onEvent(e)
@@ -282,6 +283,7 @@ function rules(pausing=false){
   const rows=[
     [ico(9),tx('어디에서 시작할까요?','A new origin every time'),tx('전장에 속한 육지의 면적에 비례해 출신국이 정해집니다. 세계전에는 다섯 슈퍼 국가를 뽑는 0.5% 특별 추첨도 있습니다. 깃발이 꽂힌 성이 수도입니다.','Your nation is drawn by land area in the region. World battles include a 0.5% rare draw for five special origins. The flag marks your capital.')],
     [art('units',0),tx('병사를 보내세요','Send a squad'),tx('노란 점선은 인접 병력으로 우세한 칸입니다. 한 번 누르면 주변 아군이 함께 출정합니다. 한 부대만 보내려면 내 칸에서 목적지까지 드래그하세요. 우측 미니맵을 누르면 그곳으로 이동합니다.','Tap a dotted gold tile to attack with nearby allies. Drag from a friendly tile to send one stack. Tap the mini-map to move the camera.')],
+    [ico(2),tx('다음 칸 미리 누르기','Queue the next tile'),tx('직접 보낸 부대가 이동할 때 청록색 점선 칸을 누르세요. 점령에 성공하면 남은 병력이 이어서 출정합니다. 한 칸만 예약할 수 있고 다시 누르면 취소됩니다.','While a squad marches, tap a teal outline. After a successful capture, survivors continue to the queued tile. Tap again to cancel. Only one order can be queued.')],
     [ico(0),tx('연속 점령과 돌파','Combo rush'),tx('직접 출정해 4.2초 안에 다른 칸을 점령하면 콤보가 이어집니다. 3·5·8콤보부터 제한 시간이 3.25초, 2.45초, 1.65초로 줄어듭니다. 2콤보부터 새 영토에 최대 3명이 합류합니다. 3·5·8콤보에서 골드 6·12·20개를 얻고 6초간 직접 출정하는 부대가 50% 빨라집니다. 자동 출정과 같은 칸 재점령은 콤보에 포함되지 않습니다.','Capture different tiles manually within 4.2 seconds to chain. At 3, 5 and 8 the window shrinks to 3.25, 2.45 and 1.65 seconds. Earn up to 3 extra troops per capture. At 3, 5 and 8, collect 6, 12 and 20 gold and launch 50% faster for 6 seconds. Auto moves and repeated tiles do not count.')],
     [ico(14),tx('올인할지, 절반을 남길지','Decide how many to send'),tx('전부를 선택해도 수비병 1명은 남습니다. 내 칸을 누른 뒤 모으기로 연결된 병력을 집결하세요. 자동 모드에서는 유리한 국경을 스스로 공략합니다.','All keeps one defender home. Half splits the stack. Select a friendly tile and tap Gather to rally connected armies. Auto advances when the odds look good.')],
     [art('legends',8),tx('어떤 도시부터 차지할까요?','Choose the next town'),tx('병력 10명 이상인 궁수탑과 수도는 2칸 이내 적을 지원 사격합니다. 요새는 방어력 23%가 추가되고 금광은 골드를 생산합니다. 전장 안에서 한 대륙을 모두 점령하면 그곳의 병력 생산이 두 배가 됩니다.','Towers and capitals with 10 troops support fights up to two tiles away. Forts add 23% defense and mines earn gold. A full continent doubles its recruitment.')],
@@ -434,9 +436,13 @@ function streak(now){
   $('match').classList.toggle('rushing',rush>0)
 }
 function onEvent(e){
-  if(room?.host&&G.duel&&['capture','repel','support','frenzy'].includes(e.type))events.push(e)
+  if(room?.host&&G.duel&&['capture','repel','support','frenzy','follow'].includes(e.type))events.push(e)
   map.fx(e)
   const me=G.human
+  if(e.type==='follow'&&e.p===me){
+    if(e.n){effect('send',e.i);message(W.cells[e.i].name[pref.lang]+tx(' 연속 출정!',' · Follow-up!'),700)}
+    else message(tx('예약 종료 · 출정할 수 없습니다.','Follow-up unavailable.'),1100)
+  }
   if(e.type==='repel'&&me===e.foe&&G.me?.home===e.i)speak(G.me.code,false,'alarm')
   if(e.type==='support'&&e.id===me)effect('support',e.i)
   if(e.type==='depart'&&e.m.p===me&&e.m.auto)effect('send',e.m.at)
@@ -489,6 +495,13 @@ function spawnAt(i){
   $('match').classList.remove('placing');for(const id of ['scoreboard','timer','quick','controls'])$(id).hidden=false
   newRound({spawn:i,watch:false})
 }
+function showPlan(i,n){
+  G.selected=-1
+  if(n>0){sent(i,n);return}
+  if(n===-2){effect();message(W.cells[i].name[pref.lang]+tx(' 예약 · 다시 누르면 취소',' queued · Tap again to cancel'),1450)}
+  else message(n===-1?tx('출정 예약 취소','Order cancelled'):tx('예약할 부대가 없습니다.','No pending squad.'))
+  hud(true);save()
+}
 function order(i,src=-1){
   if(phase==='selection'){if(G.map.set.has(i))spawnAt(i);return}
   if(!G||paused||popup||G.over)return
@@ -507,6 +520,11 @@ function order(i,src=-1){
   }
   if(src>=0){message(tx('연결된 내 땅과 국경 너머 한 칸까지 이동할 수 있습니다.','March through friendly land and one tile beyond.'));return}
   if(G.own[i]===me){G.selected=i;remote('hold',i);effect();p.next=G.t+5;hud(true);return}
+  const planFrom=p.plan?.target===i?p.plan.source:G.followSource(i,me)
+  if(planFrom>=0&&(p.plan?.target===i||!G.sources(i,me).length)){
+    if(!remote('follow',i,planFrom))showPlan(i,G.follow(i,me,planFrom))
+    return
+  }
   if(remote('go',i,-1))return
   const n=G.launch(i)
   if(n)sent(i,n)
@@ -514,6 +532,7 @@ function order(i,src=-1){
 }
 function sent(i,n){
   if(G.own[i]!==G.human)speak(G.me.code,false,'attack')
+  if(G.own[i]!==G.human&&!G.me.took)hint(tx('청록색 점선으로 다음 칸 예약','Tap a teal outline to queue'),1900)
   G.selected=-1;effect('send',i);message(W.cells[i].name[pref.lang]+tx('에 '+n+'명 출정',' · '+n+' marching'),1250);hud(true);save()
 }
 function train(){

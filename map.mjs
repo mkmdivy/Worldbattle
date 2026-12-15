@@ -1,4 +1,4 @@
-import {realms,stackType,dist} from './engine.mjs?v=rush1'
+import {realms,stackType,dist} from './engine.mjs?v=rush2'
 export const TEAM=['#3486f4','#f35952','#29bb74','#ffb82c']
 const EDGE=['#123d9c','#a32f3c','#107552','#b86015']
 const LIGHT=['#8bcbff','#ff9d79','#98eda4','#ffe16f']
@@ -298,6 +298,11 @@ export class BattleMap{
       const chosen=i===sel||i===this.focus
       if(active&&p!==g.human&&!g.shield(i)){
         const n=from?(from.has(i)?g.number(sel):0):g.sources(i,g.human).reduce((a,j)=>a+g.number(j),0)
+        if(!n&&sel<0&&g.followSource(i,g.human)>=0){
+          c.strokeStyle='#00435a';c.lineWidth=.85;c.stroke(inside)
+          c.strokeStyle='#5ffff1';c.lineWidth=.54;c.setLineDash([.95,.58]);c.lineDashOffset=-stamp/275;c.stroke(inside);c.setLineDash([])
+          c.fillStyle='#23dcc12e';c.fill(topShape)
+        }
         if(n>0&&g.odds(i,g.human,n)>=.62){
           const follow=g.me.chain>0&&!g.me.route?.includes(i)
           if(follow){
@@ -359,6 +364,15 @@ export class BattleMap{
         if(txt!==t.name[this.lang])txt+='…'
         type(c,txt,x,y+.525*R,fs,'#fffdeb','#1a3945',Math.max(2.5,fs*.23))
       }
+    }
+    if(g.me?.plan){
+      const {source,target}=g.me.plan,a=this.point(tiles[source]),b=this.point(tiles[target])
+      c.save();c.lineCap='round';c.lineWidth=7;c.strokeStyle='#082f46';c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke()
+      c.setLineDash([8,7]);c.lineDashOffset=-stamp/66;c.lineWidth=3.5;c.strokeStyle='#5fffe3';c.stroke();c.setLineDash([])
+      c.translate(b.x,b.y);c.fillStyle='#063547';c.strokeStyle='#61fee9';c.lineWidth=3
+      c.beginPath();c.roundRect(-33,-16,66,32,12);c.fill();c.stroke()
+      type(c,['예약','NEXT'][this.lang],0,0,17,'#a7fff5','',0)
+      c.restore()
     }
     this.drawMarches(now,R)
     const target=this.drag?.order&&this.drag.moved?this.hit(this.drag.last.x,this.drag.last.y):this.hover

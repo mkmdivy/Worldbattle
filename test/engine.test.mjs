@@ -272,3 +272,32 @@ test('Streak window tightens at milestones but rush lasts the full six seconds',
   assert.equal(g.reward({p:0},g.map.ids[0]).chain,1)
   assert.equal(p.best,3)
 })
+test('Follow-up dispatches survivors only after capture and keeps one home',()=>{
+  const g=match(),p=g.me
+  const i=g.map.nb[p.home].find(j=>g.own[j]===-1)
+  const k=g.map.nb[i].find(j=>g.own[j]===-1)
+  g.arm[i]=1;g.arm[k]=1
+  assert.ok(g.launch(i,0,p.home))
+  assert.equal(g.followSource(k,0),i)
+  assert.equal(g.follow(k),-2)
+  assert.equal(g.follow(k),-1)
+  assert.equal(p.plan,undefined)
+  g.follow(k)
+  const h=Match.restore(w,snapshot(g),seeded())
+  for(let n=0;n<14;n++)h.step(.08)
+  assert.equal(h.own[i],0);assert.equal(h.arm[i],1);assert.equal(h.me.plan,undefined)
+  assert.ok(h.incoming(k,0)>0)
+  for(let n=0;n<14;n++)h.step(.08)
+  assert.equal(h.own[k],0);assert.equal(h.me.best,2)
+})
+test('Repelled squads cannot launch queued moves, including across player seats',()=>{
+  const g=match({duel:true,slots:[0,1]}),p=g.me
+  const i=g.map.nb[p.home].find(j=>g.own[j]===-1)
+  const k=g.map.nb[i].find(j=>g.own[j]===-1)
+  g.arm[i]=90;g.launch(i,0,p.home)
+  assert.equal(command(g,1,['follow',k,i]),0)
+  assert.equal(command(g,0,['follow',k,i]),-2)
+  for(let n=0;n<16;n++)g.step(.08)
+  assert.equal(g.own[i],-1);assert.equal(g.incoming(k,0),0)
+  assert.equal(p.plan,undefined)
+})

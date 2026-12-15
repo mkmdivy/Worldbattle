@@ -244,6 +244,48 @@ export class Match{
     this.arm[src]-=n;this.marches.push(m);this.event('depart',{m});return true
   }
   incoming(i,id){return this.marches.reduce((n,m)=>n+(m.p===id&&m.path.at(-1)===i?m.n:0),0)}
+  // One follow-up per player, linked to a march already on the map.
+  followSource(i,id){
+    if(!this.map.set.has(i)||this.own[i]===id||this.shield(i))return -1
+    let best=-1,size=0
+    for(const m of this.marches){
+      const j=m.path.at(-1)
+      if(!m.auto&&m.p===id&&this.own[j]!==id&&this.map.nb[i].includes(j)&&m.n>size){
+        size=m.n;best=j
+      }
+    }
+    return best
+  }
+  follow(i,id=this.human,source=this.followSource(i,id)){
+    const p=this.players[id]
+    if(!p?.alive||this.over)return 0
+    if(p.plan?.target===i){delete p.plan;return -1}
+    if(!this.map.set.has(i)||!this.map.nb[i]?.includes(source)||this.protectedFrom(i,id)||this.own[i]===id)return 0
+    const half=id===this.human?this.half:!!p.split
+    // A guest's request can arrive just after the source changed hands.
+    if(this.own[source]===id){
+      const count=this.number(source,half)
+      if(!this.move(source,i,id,count))return 0
+      p.next=this.t+4.4
+      return count
+    }
+    if(!this.marches.some(m=>m.p===id&&!m.auto&&m.path.at(-1)===source))return 0
+    p.plan={source,target:i,half}
+    return -2
+  }
+  resolvePlans(){
+    for(const p of this.players){
+      if(!p.plan)continue
+      const {source,target,half}=p.plan
+      if(p.alive&&this.own[source]!==p.id&&this.own[target]!==p.id&&this.incoming(source,p.id))continue
+      delete p.plan
+      if(!p.alive)continue
+      const n=this.number(source,half)
+      const sent=this.own[source]===p.id&&this.own[target]!==p.id&&this.move(source,target,p.id,n)
+      if(sent)p.next=this.t+4.4
+      this.event('follow',{i:target,p:p.id,n:sent?n:0})
+    }
+  }
   launch(i,id=this.human,src=-1){
     if(this.over||!this.players[id]?.alive||this.protectedFrom(i,id)||!this.map.set.has(i))return 0
     const from=src>=0?[src]:this.sources(i,id)
@@ -380,14 +422,14 @@ export class Match{
       p.chain=0;p.route=[]
       if(p.id===this.human)this.combo=0
     }
-    this.advance(dt);this.count()
+    this.advance(dt);this.resolvePlans();this.count()
     for(const p of this.live){
       p.coins+=dt*this.income(p)
       if(!this.duel&&p.id!==this.human&&this.t>=p.upgradeAt){
         let k=p.level.indexOf(Math.min(...p.level));this.upgrade(p.id,k)
         p.upgradeAt=this.t+10+this.rng()*14
       }
-      if(p.next<=this.t&&(this.duel?p.assist:p.id!==this.human||this.auto))this.act(p.id)
+      if(!p.plan&&p.next<=this.t&&(this.duel?p.assist:p.id!==this.human||this.auto))this.act(p.id)
     }
     if(this.live.length===1||this.remaining<=0||this.live.some(p=>p.lands>=this.map.goal)){
       this.over=true;this.winner=this.ranks[0].id;this.event('finish',{id:this.winner})
@@ -398,7 +440,7 @@ export class Match{
     if(!s||s.version!==4||!s.state||!Object.hasOwn(MODES,s.state.region))return null
     const g=Object.create(Match.prototype)
     Object.assign(g,s.state,{world,map:makeRegion(world,s.state.region),rng:rand,emit:()=>{}})
-    if(!Array.isArray(g.players)||!Number.isInteger(g.human)||g.human< -1||g.human>=g.players.length||![g.acc,g.cd,g.own,g.arm].every(a=>Array.isArray(a)&&a.length===world.cells.length)||!Array.isArray(g.contOwner)||g.players.length>4||g.players.length<2||!Array.isArray(g.marches)||g.own?.length!==world.cells.length||g.arm?.length!==g.own.length||!Number.isFinite(g.t)||g.t<0||g.over||!g.players.every((p,id)=>p&&id===p.id&&world.cards[p.code]&&heroOf(p.code)===p.hero&&Array.isArray(p.level)&&p.level.length===3&&p.level.every(v=>Number.isInteger(v)&&v>=0&&v<=4)&&Number.isFinite(p.coins)&&Number.isInteger(p.slot)&&p.slot>=0&&p.slot<=3&&(!p.alive||g.own[p.home]===p.id)))return null
+    if(!Array.isArray(g.players)||g.players.some(p=>p?.plan&&(!g.map.set.has(p.plan.source)||!g.map.nb[p.plan.source].includes(p.plan.target))) ||!Number.isInteger(g.human)||g.human< -1||g.human>=g.players.length||![g.acc,g.cd,g.own,g.arm].every(a=>Array.isArray(a)&&a.length===world.cells.length)||!Array.isArray(g.contOwner)||g.players.length>4||g.players.length<2||!Array.isArray(g.marches)||g.own?.length!==world.cells.length||g.arm?.length!==g.own.length||!Number.isFinite(g.t)||g.t<0||g.over||!g.players.every((p,id)=>p&&id===p.id&&world.cards[p.code]&&heroOf(p.code)===p.hero&&Array.isArray(p.level)&&p.level.length===3&&p.level.every(v=>Number.isInteger(v)&&v>=0&&v<=4)&&Number.isFinite(p.coins)&&Number.isInteger(p.slot)&&p.slot>=0&&p.slot<=3&&(!p.alive||g.own[p.home]===p.id)))return null
     if(g.map.ids.some(i=>!(g.arm[i]>=1&&g.arm[i]<=HARD&&Number.isInteger(g.arm[i]))||g.own[i]!==-1&&!g.players[g.own[i]]?.alive))return null
     if(g.marches.some(m=>!m||!Number.isInteger(m.n)||m.n<1||m.n>=HARD||!Number.isFinite(m.k)||!g.players[m.p]?.alive||!g.map.set.has(m.at)||!Array.isArray(m.path)||!m.path.length||m.path.some(i=>!g.map.set.has(i))))return null
     g.count();g.updateRegions();return g
