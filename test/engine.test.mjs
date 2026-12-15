@@ -301,3 +301,97 @@ test('Repelled squads cannot launch queued moves, including across player seats'
   assert.equal(g.own[i],-1);assert.equal(g.incoming(k,0),0)
   assert.equal(p.plan,undefined)
 })
+
+const royaleSlots=Array.from({length:24},(_,i)=>i)
+test('Royale spreads 24 capitals, persists and ends on survival or timeout',()=>{
+  const g=match({slots:royaleSlots})
+  assert.equal(g.live.length,24)
+  assert.equal(new Set(g.players.map(p=>p.home)).size,24)
+  assert.equal(g.map.goal,g.map.ids.length)
+  const copy=Match.restore(w,structuredClone(g.snapshot()),seeded())
+  assert.ok(copy.royale)
+  assert.equal(copy.map.goal,g.map.goal)
+  while(!copy.over)copy.step(.16)
+  assert.ok(copy.live.length===1||copy.remaining===0)
+  assert.equal(copy.winner,copy.ranks[0].id)
+})
+test('All 23 guest views accept the host, preserve seat authority and stay in sync',()=>{
+  const opts={slots:royaleSlots,duel:true,humans:24}
+  const host=match(opts),guest=match(opts)
+  for(let id=1;id<24;id++){
+    assert.equal(command(host,id,['train',host.me.home]),0)
+    assert.equal(command(host,id,['buy',0]),1)
+    assert.ok(receiveFrame(guest,structuredClone(duelFrame(host,[])),id))
+    assert.equal(guest.me.id,id)
+    assert.equal(guest.me.level[0],1)
+  }
+  assert.equal(receiveFrame(guest,duelFrame(host,[]),24),false)
+  for(let i=0;!host.over;i++){
+    host.step(.16)
+    if(i%100===0||host.over){
+      assert.ok(receiveFrame(guest,structuredClone(duelFrame(host,[])),23))
+      assert.deepEqual(host.own,guest.own)
+    }
+  }
+  assert.equal(host.winner,guest.winner)
+})
+test('Between 80ms simulation steps marches advance smoothly and remote jitter cannot reverse them',async()=>{
+  const {marchProgress,marchRate}=await import(new URL('engine.mjs',root))
+  const g=match(),at=g.me.home,m={uid:1,p:0,at,path:[g.map.nb[at][0]],k:0}
+  const rate=marchRate(g,m),history=new Map()
+  for(let i=0;i<30;i++){
+    const t=i/60,step=Math.floor(t/.08)*.08
+    m.k=step*rate
+    near(marchProgress(g,m,t*1000,t-step,history),t*rate)
+  }
+  g.duel=true;g.human=1;g.frameAt=0;m.k=0
+  let previous=0
+  for(let now=0;now<600;now+=16){
+    if(now%160===0){g.frameAt=now;m.k=Math.max(0,now-90)*rate/1000}
+    const k=marchProgress(g,m,now,0,history)
+    assert.ok(k>=previous&&k<=1)
+    previous=k
+  }
+})
+test('Recorded bank has non-overlapping speech and foley cues',async()=>{
+  const {cues}=await import(new URL('cues.mjs',root))
+  assert.equal(Object.keys(cues).length,41)
+  let end=0
+  for(const [offset,len] of Object.values(cues)){
+    assert.ok(offset>end&&len>0)
+    end=offset+len
+  }
+  assert.ok(end<29.57)
+})
+test('Party compacts waiting seats, locks the roster, and reports the correct departed seat',async()=>{
+  const {partyRoom}=await import(new URL('duel.mjs',root))
+  const {EventEmitter}=await import('node:events')
+  const old=globalThis.window
+  let host,ready
+  const started=new Promise(resolve=>ready=resolve)
+  class Peer extends EventEmitter{
+    constructor(){super();host=this;queueMicrotask(()=>this.emit('open'))}
+    destroy(){}
+  }
+  globalThis.window={Peer}
+  const sizes=[],commands=[],drops=[]
+  const room=partyRoom('RABCDEFGHJ',true,ready,n=>sizes.push(n),(d,id)=>commands.push(id),assert.fail,id=>drops.push(id))
+  const join=()=>{
+    const c=Object.assign(new EventEmitter(),{open:true,send(data){this.last=data},close(){this.open=false;this.emit('close')}})
+    host.emit('connection',c);c.emit('open');return c
+  }
+  try{
+    await started
+    const a=join(),b=join(),c=join()
+    b.close()
+    assert.equal(c.last.id,2)
+    assert.equal(room.lock(),3)
+    assert.equal(join().open,false)
+    c.emit('data',{type:'cmd',id:1})
+    a.close()
+    c.emit('data',{type:'cmd',id:0})
+    assert.deepEqual(commands,[2,2])
+    assert.deepEqual(drops,[1])
+    assert.deepEqual(sizes,[1,2,3,4,3])
+  }finally{room.close();globalThis.window=old}
+})

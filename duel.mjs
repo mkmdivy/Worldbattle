@@ -22,16 +22,18 @@ export function duelFrame(g,events){
   const {players,t,own,arm,marches,frenzy,winner,over,region}=g
   return {type:'frame',players,t,own,arm,marches,frenzy,winner,over,region,events}
 }
-export function receiveFrame(g,f){
-  if(f.region!==g.region||f.t<g.t||f.t>g.limit||!Number.isFinite(f.t)||!Array.isArray(f.players)||f.players.length!==2||
+export function receiveFrame(g,f,seat=1){
+  const valid=id=>Number.isInteger(id)&&id>=0&&id<g.players.length
+  if(!valid(seat)||!seat)return false
+  if(f.region!==g.region||f.t<g.t||f.t>g.limit||!Number.isFinite(f.t)||!Array.isArray(f.players)||f.players.length!==g.players.length||
     !f.players.every((p,i)=>p.id===i&&p.slot===i&&(!p.plan||g.map.nb[p.plan.source]?.includes(p.plan.target))&&Number.isInteger(p.lands)&&Number.isInteger(p.took)&&Number.isInteger(p.hero)&&(!p.route||Array.isArray(p.route))&&(!p.chain||Number.isInteger(p.chain)&&Number.isFinite(p.last))&&(!p.rushUntil||Number.isFinite(p.rushUntil))&&g.world.cards[p.code]?.hero===p.hero&&g.map.set.has(p.capital)&&(!p.alive||g.map.set.has(p.home))&&p.level?.length===3&&p.level.every(v=>Number.isInteger(v)&&v>=0&&v<=4)&&Number.isFinite(p.coins))||
-    f.own?.length!==g.own.length||f.arm?.length!==g.arm.length||!g.map.ids.every(i=>[-1,0,1].includes(f.own[i])&&Number.isInteger(f.arm[i])&&f.arm[i]>0&&f.arm[i]<=99)||
-    !Array.isArray(f.marches)||!f.marches.every(m=>[0,1].includes(m.p)&&g.map.set.has(m.at)&&m.path?.length&&m.path.every(i=>g.map.set.has(i))&&Number.isInteger(m.n)&&Number.isFinite(m.k))||
-    (f.over&&![0,1].includes(f.winner)))return false
+    f.own?.length!==g.own.length||f.arm?.length!==g.arm.length||!g.map.ids.every(i=>(f.own[i]===-1||valid(f.own[i]))&&Number.isInteger(f.arm[i])&&f.arm[i]>0&&f.arm[i]<=99)||
+    !Array.isArray(f.marches)||!f.marches.every(m=>valid(m.p)&&g.map.set.has(m.at)&&m.path?.length&&m.path.every(i=>g.map.set.has(i))&&Number.isInteger(m.n)&&Number.isFinite(m.k))||
+    (f.over&&!valid(f.winner)))return false
   for(const k of ['players','t','own','arm','marches','frenzy','winner','over'])g[k]=f[k]
-  g.human=1;g.duel=true;g.queue=false;g.auto=g.me.assist;g.half=g.me.split
+  g.human=seat;g.duel=true;g.queue=false;g.auto=g.me.assist;g.half=g.me.split
   g.combo=g.me.chain||0;g.lastCapture=g.me.last??-10
-  if(g.own[g.selected]!==1)g.selected=-1
+  if(g.own[g.selected]!==seat)g.selected=-1
   g.count();g.updateRegions()
   return true
 }
@@ -150,4 +152,80 @@ export function linkRoom(code,host,onReady,onOpen,onMessage,onFail){
     else if(!host)for(const c of channels)post(c,{type:'hello'})
   },1700)
   return {host,send,get path(){return active?.name},close(){if(!closed){send({type:'bye'});closed=true;clearInterval(timer);setTimeout(stop,350)}}}
+}
+
+// A trusted invite room with a single authoritative host. Each direct channel
+// owns one seat. The sender cannot choose a player ID in a command.
+export function partyRoom(code,host,onReady,onRoster,onMessage,onFail,onDrop){
+  let peer,closed=false,locked=false,seat=0,last=0,clock
+  const links=new Map()
+  const send=(data,to)=>{
+    for(const [id,c] of links)if(c.open&&(to==null||to===id)){
+      if(data.type==='frame'&&!data.over&&c.dataChannel?.bufferedAmount>96000)continue
+      c.send(data)
+    }
+  }
+  function close(){
+    if(closed)return
+    closed=true;clearInterval(clock);peer?.destroy();links.clear()
+  }
+  function fail(reason){if(!closed){close();onFail(reason)}}
+  const roster=()=>{
+    if(!host||closed||locked)return
+    let i=0
+    const peers=[...links.values()]
+    links.clear()
+    for(const c of peers){links.set(++i,c);c.send({type:'seats',id:i,count:peers.length+1})}
+    onRoster(peers.length+1)
+  }
+  function attach(c){
+    let dropped=false
+    const drop=()=>{
+      if(dropped||closed)return
+      dropped=true
+      if(!host)return fail('left')
+      for(const [id,channel] of links)if(channel===c){
+        links.delete(id)
+        if(locked)onDrop(id)
+        else roster()
+        break
+      }
+    }
+    c.on('close',drop);c.on('error',drop)
+    c.on('open',()=>{
+      if(closed||dropped||host&&(locked||links.size>=23)){c.close();return}
+      links.set(host?links.size+1:0,c)
+      roster()
+    })
+    c.on('data',data=>{
+      if(closed||dropped||!data)return
+      if(host){
+        if(!locked||data.type!=='cmd')return
+        for(const [id,ch] of links)if(ch===c){onMessage(data,id);break}
+      }else if(!locked&&data.type==='seats'){
+        if(!Number.isInteger(data.id)||data.id<1||data.id>=24)return
+        seat=data.id;last=Date.now();onRoster(data.count)
+      }else if(seat){
+        if(data.type==='frame')locked=true
+        onMessage(data)
+      }
+    })
+  }
+  async function setup(){
+    await script('Peer','peerjs@1.5.5/dist/peerjs.min.js')
+    const id='wb-party-'+(await cipher(code)).address
+    if(closed)return
+    peer=new window.Peer(host?id:undefined,{debug:0})
+    peer.on('open',()=>{
+      if(closed)return
+      if(host){onReady();roster()}
+      else attach(peer.connect(id,{reliable:true,serialization:'json'}))
+    })
+    peer.on('connection',c=>{if(host)attach(c);else c.close()})
+    peer.on('error',()=>{if(!locked&&!links.size)fail('link')})
+  }
+  setup().catch(()=>fail('link'))
+  if(!host)clock=setTimeout(()=>{if(!last)fail('timeout')},25000)
+  return {host,party:true,path:'direct',send,close,get seat(){return seat},
+    lock(){if(!host||locked||!links.size)return 0;locked=true;return links.size+1}}
 }

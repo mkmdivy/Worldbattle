@@ -1,5 +1,5 @@
 import {initSound,playFx,duckVoice,preloadAudio,mix,stopVoice,voiceCue} from './audio.mjs?v=motion1'
-import {linkRoom,command,duelFrame,receiveFrame} from './duel.mjs?v=motion1'
+import {partyRoom,linkRoom,command,duelFrame,receiveFrame} from './duel.mjs?v=motion1'
 import {chainWindow,RUSH,MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs?v=motion1'
 import {BattleMap,preload,TEAM} from './map.mjs?v=motion1'
 
@@ -26,7 +26,7 @@ const bind=(id,fn)=>{$(id).onclick=fn}
 const label=(id,txt)=>{const a=$(id);a.setAttribute('aria-label',txt);a.title=txt}
 const set=(key,html)=>{const e=$(key);if(e._html!==html){e.innerHTML=html;e._html=html}}
 const onMany=(attr,fun)=>document.querySelectorAll('#modal [data-'+attr+']').forEach(el=>el.onclick=()=>fun(el.dataset[attr],el))
-const pref={lang:0,region:'world',slots:[0,1,2,3],difficulty:'normal',watch:false,haptic:true,fxLevel:70,voiceLevel:75,sound:true,speech:true,voiceMode:"cast",motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,labels:true,speed:1,...read('pref',{})}
+const pref={lang:0,region:'world',royal:24,slots:[0,1,2,3],difficulty:'normal',watch:false,haptic:true,fxLevel:70,voiceLevel:75,sound:true,speech:true,voiceMode:"cast",motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,labels:true,speed:1,...read('pref',{})}
 if(!(pref.region in MODES))pref.region='world'
 const tx=(ko,en)=>pref.lang?en:ko
 const names=()=>[tx('쉬움','Easy'),tx('보통','Normal'),tx('어려움','Hard')]
@@ -43,6 +43,7 @@ for(let i=0;i<26;i++){
  $('motes').append(dot)
 }
 let room=null,events=[],lastPacket=0,localReady=false,remoteReady=false
+const seats=o=>o.region==='world'&&o.royal>4?Array.from({length:o.royal},(_,i)=>i):o.slots
 const roomCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(10)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')
 const cleanCode=v=>v.toUpperCase().replace(/[^A-Z2-9]/g,'').slice(0,10)
 function disconnect(){
@@ -51,12 +52,14 @@ function disconnect(){
 }
 function duelMenu(invite=''){
   disconnect()
-  modal('duel',tx('친구와 1 대 1','Duel a friend'),ico(0),
-    '<div class="duelPair">'+heroArt(0)+'<strong>VS</strong>'+heroArt(1)+'</div><p class="intro">'+tx('친구에게 초대 링크를 보내세요. 두 사람만 참가하며, 연결되면 바로 시작합니다.','Invite one friend. The duel starts when both players connect.')+'</p>'+
-    '<button id="host" class="gold">'+tx('방 만들기','Host game')+' · '+MODES[pref.region][pref.lang]+'</button>'+
+  modal('duel',tx('친구와 대전','Play with friends'),ico(0),
+    '<div class="duelPair">'+heroArt(0)+'<strong>VS</strong>'+heroArt(1)+'</div><p class="intro">'+tx('생존전은 최대 24명이 같은 링크로 참가합니다. 방장이 시작하면 빈자리는 봇이 맡습니다.','Invite up to 24 players to the world. The host starts the match. Bots fill vacant seats.')+'</p>'+
+    '<button id="party" class="gold">'+tx('24진영 세계 생존전','World royale · 24')+'</button>'+
+    '<button id="host" class="btn-blue">'+tx('1대1 방 만들기','Host 1v1')+' · '+MODES[pref.region][pref.lang]+'</button>'+
     '<div class="joinRow"><input id="code" maxlength="10" autocomplete="off" aria-label="Room code" placeholder="'+tx('방 코드','Room code')+'" value="'+cleanCode(invite)+'"><button class="btn-blue" id="enter">'+tx('참가','Join')+'</button></div>'+
-    '<p class="instruction">'+tx('방장이 선택한 전장에서 1배속으로 진행됩니다. 두 분 모두 게임 화면을 열어 두세요. 직접 연결이 어려우면 암호화된 중계를 시도합니다. 직접 연결 시 상대에게 네트워크 주소가 보일 수 있으니 아는 분과만 공유하세요.','The host chooses the map. Keep both tabs open at 1×. An encrypted relay supports fallback. Direct connections may reveal network addresses. Invite trusted friends only.')+'</p>')
-  bind('host',()=>connectRoom(roomCode(),true))
+    '<p class="instruction">'+tx('방장이 선택한 전장에서 1배속으로 진행됩니다. 게임 화면을 열어 두세요. 생존전은 직접 연결 전용입니다. 1대1은 암호화 중계도 지원합니다. 직접 연결 시 상대에게 네트워크 주소가 보일 수 있으니 아는 분과만 공유하세요.','The host chooses the map. Keep both tabs open at 1×. Only duels have a relay fallback. Direct connections may reveal network addresses. Invite trusted friends only.')+'</p>')
+  bind('party',()=>connectRoom('R'+roomCode().slice(1),true))
+  bind('host',()=>connectRoom(roomCode().replace(/^R/,'D'),true))
   bind('enter',()=>{const c=cleanCode($('code').value);if(c.length!==10)return notify(tx('코드 10자리를 확인해 주세요.','Enter the 10-character code.'));connectRoom(c,false)})
   $('code').onkeydown=e=>{if(e.key==='Enter')$('enter').click()}
   if(invite)$('enter').focus()
@@ -71,6 +74,28 @@ function connectRoom(code,host){
     $('url').value=url;$('url').onclick=()=>$('url').select()
     bind('copyLink',async()=>{try{await navigator.clipboard.writeText(url);$('copyLink').textContent=tx('복사 완료','Copied')}catch{$('url').select();notify(tx('선택된 링크를 복사하세요.','Copy the selected link.'))}})
     bind('shareLink',async()=>{if(!navigator.share)return $('copyLink').click();try{await navigator.share({title:'World Battle',url})}catch{}})
+  }
+  if(code.startsWith('R')){
+    if(host){
+      $('invite').insertAdjacentHTML('beforeend','<button class="gold" disabled id="launchParty">'+tx('생존전 시작','Start royale')+'</button>')
+      bind('launchParty',()=>{
+        const humans=room.lock()
+        if(!humans)return
+        events=[]
+        const match=new Match(W,{region:'world',duel:true,humans,slots:Array.from({length:24},(_,i)=>i)})
+        match.queue=false;newRound({duel:match});broadcast(true)
+      })
+    }
+    room=partyRoom(code,host,()=>{$('invite').hidden=false},count=>{
+      $('linkState').textContent=tx('접속 ','Online ')+count+' / 24 · '+tx('봇 ','Bots ')+(24-count)+(host?'':tx(' · 시작 대기',' · Waiting'))
+      if(host)$('launchParty').disabled=count<2
+    },packet,()=>{
+      lobby();notify(tx('방에 연결할 수 없습니다. 이미 시작했거나 연결이 종료되었습니다.','Room unavailable, match started or host left.'))
+    },id=>{
+      const p=G?.players[id]
+      if(p){p.bot=true;p.assist=true;message(tx('친구가 떠나 봇이 이어받았습니다.','A bot took over a disconnected seat.'))}
+    })
+    return
   }
   room=linkRoom(code,host,()=>{$('invite').hidden=false;$('linkState').textContent=tx('친구를 기다리는 중','Waiting for your friend')},()=>{
     if(host)beginDuel()
@@ -90,11 +115,11 @@ function beginDuel(){
   broadcast(true)
 }
 function broadcast(force=false){
-  if(!room?.host||!G?.duel||(!force&&performance.now()-lastPacket<(room.path==='relay'?250:95)))return
+  if(!room?.host||!G?.duel||(!force&&performance.now()-lastPacket<(room.path==='relay'?250:room.party?160:95)))return
   lastPacket=performance.now()
   room.send(duelFrame(G,events.splice(0)))
 }
-function packet(f){
+function packet(f,sender=1){
   if(!room||!f||typeof f!=='object')return
   if(f.type==='again'&&phase==='result'){
     remoteReady=true
@@ -104,9 +129,9 @@ function packet(f){
   }
   if(room.host){
     if(f.type==='cmd'&&phase==='battle'&&Array.isArray(f.args)){
-      const n=command(G,1,f.args)
-      room.send({type:'ack',op:f.args[0],n,i:f.args[1]})
-      broadcast(true)
+      const n=command(G,sender,f.args)
+      room.send({type:'ack',op:f.args[0],n,i:f.args[1]},sender)
+      broadcast(!room.party)
     }
     return
   }
@@ -121,18 +146,18 @@ function packet(f){
   if(f.type!=='frame'||!Object.hasOwn(MODES,f.region))return
   const fresh=phase==='lobby'||phase==='result'
   if(fresh&&(f.over||phase==='result'&&!localReady))return
-  const g=fresh?new Match(W,{duel:true,region:f.region,slots:[0,1]}):G
-  if(!g?.duel||!receiveFrame(g,f))return
+  const g=fresh?new Match(W,{duel:true,region:f.region,slots:room.party?Array.from({length:24},(_,i)=>i):[0,1]}):G
+  if(!g?.duel||!receiveFrame(g,f,room.seat??1))return
   g.frameAt=performance.now()
   if(fresh){localReady=remoteReady=false;newRound({duel:g})}
   if(Array.isArray(f.events))for(const e of f.events){
     if(!e||!['capture','support','repel','frenzy','follow'].includes(e.type))continue
     if(e.type!=='frenzy'&&(!g.map.set.has(e.i)||e.type==='support'&&!g.map.set.has(e.j)))continue
-    if(e.type==='capture'&&(![0,1,-1].includes(e.foe)||e.oldCap&&e.foe===-1))continue
+    if(e.type==='capture'&&(e.foe!==-1&&!g.players[e.foe]||e.oldCap&&e.foe===-1))continue
     onEvent(e)
   }
   if(g.over)result()
-  else if(popup==='upgrades'&&f.players[1].level.join()!==$('content').dataset.levels)upgrades()
+  else if(popup==='upgrades'&&g.me.level.join()!==$('content').dataset.levels)upgrades()
 }
 function remote(...args){
   if(!room||room.host||!G?.duel)return false
@@ -150,6 +175,7 @@ function duelResult(){
   modal('result',won?tx('승리!','Victory!'):tx('패배','Defeat'),ico(3),
     '<div class="result">'+heroArt(G.ranks[0].hero)+'<h3>'+esc(W.cards[G.ranks[0].code].name[pref.lang])+tx('의 승리!',' wins!')+'</h3></div>'+stats([[fmt(G.t),tx('시간','Time')],[Number(G.me.took),tx('점령','Captures')],[Number(G.me.best)||0,tx('최고 콤보','Best combo')]]),
     '<button id="homeD" class="btn-dark">'+tx('나가기','Leave')+'</button><button id="rematch" class="gold">'+tx('재대결','Rematch')+'</button>')
+  if(room?.party)$('rematch').hidden=true
   bind('homeD',lobby)
   bind('rematch',()=>{if(!room)return;localReady=true;room.send({type:'again'});$('rematch').textContent=tx('응답 대기 중','Waiting');if(room.host&&remoteReady)beginDuel()})
   effect(won?'crown':'hit')
@@ -217,11 +243,11 @@ function speak(code,manual=false,cue='intro'){
 function syncLobby(){
   const m=MODES[pref.region];document.documentElement.lang=pref.lang?'en':'ko'
   $('arenaPic').innerHTML=ico(m[2]);$('arenaTitle').textContent=m[pref.lang]
-  $('arenaMeta').textContent=names()[DIFF.indexOf(pref.difficulty)]+' · '+(pref.region==='world'?15:7)+tx('분',' min')
+  $('arenaMeta').textContent=seats(pref).length+tx('진영',' factions')+' · '+names()[DIFF.indexOf(pref.difficulty)]+' · '+(pref.region==='world'?15:7)+tx('분',' min')
   $('playText').textContent=!booted?tx('전장 준비 중','Loading'):pref.watch?tx('관전 시작','Spectate'):tx('전투 시작','Play')
   $('tPlay').disabled=!booted
   $('duel').disabled=!booted
-  $('duel').innerHTML=heroArt(1)+tx('친구와 대전','Duel a friend')+'<small>1 vs 1</small>'
+  $('duel').innerHTML=heroArt(1)+tx('친구와 대전','Play online')+'<small>2 ~ 24</small>'
   $('speed').disabled=!!G?.duel
   $('tCodex').lastElementChild.textContent=tx('지휘관 도감','Heroes')
   $('tHistory').lastElementChild.textContent=tx('전투 기록','Records')
@@ -268,11 +294,14 @@ function arena(){
     const diff='<div class="seg">'+DIFF.map((v,i)=>'<button data-diff="'+v+'" class="'+(v===opt.difficulty?'on':'')+'">'+names()[i]+'</button>').join('')+'</div>'
     const body='<div class="maps">'+mapCards+'<div class="map-card full">'+ico(2)+'<small>'+tx('전장 7개','7 maps')+'</small></div></div>'+
       '<div class="setting"><strong>'+tx('상대 난이도','Difficulty')+'</strong>'+diff+'</div>'+
-      '<div class="setting"><div><strong>'+tx('참가 진영','Factions')+'</strong><small>'+tx('눌러서 나, 봇, 빈자리로 변경','Tap to change player or bot seats')+'</small></div><div class="seats">'+seat+'</div></div>'+
+      (opt.region==='world'?'<div class="setting"><strong>'+tx('생존전','Royale')+'</strong><div class="seg">'+[0,12,24].map(n=>'<button data-royal="'+n+'" class="'+(opt.royal===n?'on':'')+'">'+(n?n+tx('진영',' teams'):tx('일반','Classic'))+'</button>').join('')+'</div></div>':'')+
+      (seats(opt).length>4?'<p class="instruction">'+tx('최후의 한 진영이 되세요. 제한 시간에는 영토가 가장 넓은 진영이 승리합니다. 봇 ','Last faction standing or land leader at timeout. Bots · ')+(opt.royal-Number(!opt.watch))+'</p>':
+      '<div class="setting"><div><strong>'+tx('참가 진영','Factions')+'</strong><small>'+tx('눌러서 나, 봇, 빈자리로 변경','Tap to change player or bot seats')+'</small></div><div class="seats">'+seat+'</div></div>')+
       '<div class="setting"><strong>'+tx('플레이 방식','Mode')+'</strong><div class="seg"><button data-watch="0" class="'+(!opt.watch?'on':'')+'">'+tx('직접 플레이','Play')+'</button><button data-watch="1" class="'+(opt.watch?'on':'')+'">'+tx('관전','Spectate')+'</button></div></div>'
     modal('arena',tx('전장 선택','Choose your battlefield'),ico(2),body,'<button class="gold" id="acceptArena">'+tx('선택 완료','Confirm')+'</button>',true)
     if(scroll)$('content').scrollTop=scroll
     onMany('map',k=>{opt.region=k;paint()});onMany('diff',k=>{opt.difficulty=k;paint()});onMany('watch',v=>{opt.watch=v==='1';paint()})
+    onMany('royal',v=>{opt.royal=+v;paint()})
     onMany('seat',v=>{
       const i=+v,idx=opt.slots.indexOf(i)
       if(idx<0)opt.slots.push(i)
@@ -294,7 +323,7 @@ function rules(pausing=false){
     [ico(0),tx('연속 점령과 돌파','Combo rush'),tx('직접 출정해 4.2초 안에 다른 칸을 점령하면 콤보가 이어집니다. 3·5·8콤보부터 제한 시간이 3.25초, 2.45초, 1.65초로 줄어듭니다. 2콤보부터 새 영토에 최대 3명이 합류합니다. 3·5·8콤보에서 골드 6·12·20개를 얻고 6초간 직접 출정하는 부대가 50% 빨라집니다. 자동 출정과 같은 칸 재점령은 콤보에 포함되지 않습니다.','Capture different tiles manually within 4.2 seconds to chain. At 3, 5 and 8 the window shrinks to 3.25, 2.45 and 1.65 seconds. Earn up to 3 extra troops per capture. At 3, 5 and 8, collect 6, 12 and 20 gold and launch 50% faster for 6 seconds. Auto moves and repeated tiles do not count.')],
     [ico(14),tx('올인할지, 절반을 남길지','Decide how many to send'),tx('전부를 선택해도 수비병 1명은 남습니다. 내 칸을 누른 뒤 모으기로 연결된 병력을 집결하세요. 자동 모드에서는 유리한 국경을 스스로 공략합니다.','All keeps one defender home. Half splits the stack. Select a friendly tile and tap Gather to rally connected armies. Auto advances when the odds look good.')],
     [art('legends',8),tx('어떤 도시부터 차지할까요?','Choose the next town'),tx('병력 10명 이상인 궁수탑과 수도는 2칸 이내 적을 지원 사격합니다. 요새는 방어력 23%가 추가되고 금광은 골드를 생산합니다. 전장 안에서 한 대륙을 모두 점령하면 그곳의 병력 생산이 두 배가 됩니다.','Towers and capitals with 10 troops support fights up to two tiles away. Forts add 23% defense and mines earn gold. A full continent doubles its recruitment.')],
-    [ico(5),tx('수도를 지키세요','Protect your capital'),tx('첫 60초는 수도 보호 시간입니다. 이후에는 수도를 잃으면 모든 땅을 빼앗깁니다. 60%를 점령하거나 최후까지 남으면 승리합니다. 마지막 20% 시간에는 생산과 이동이 빨라지며, 시간이 끝나면 영토가 가장 넓은 진영이 이깁니다.','Capitals are protected for 60 seconds. Losing one transfers your lands. Control 60%, be the last faction, or lead when time runs out. The last fifth of each match speeds up growth and marches.')],
+    [ico(5),tx('수도를 지키세요','Protect your capital'),tx('첫 60초는 수도 보호 시간입니다. 이후에는 수도를 잃으면 모든 땅을 빼앗깁니다. 일반전에서 60%를 점령하거나 최후까지 남으면 승리합니다. 마지막 20% 시간에는 생산과 이동이 빨라지며, 시간이 끝나면 영토가 가장 넓은 진영이 이깁니다.','Capitals are protected for 60 seconds. Losing one transfers your lands. Control 60% in classic mode, be the last faction, or lead when time runs out. The last fifth of each match speeds up growth and marches.')],
     [ico(3),tx('승자의 특전','Champion’s choice'),tx('승리하면 다음 판의 출발지를 고르거나 생산 두 배를 선택할 수 있습니다. 관전 중 다음 판에 참가할 수도 있습니다. 우승 특전은 봇 전용입니다. 친구 대전은 두 분이 재대결을 선택하면 이어집니다.','Win a round to choose your next spawn or double recruitment. Queue from spectator mode to join the next round. Perks apply to solo play. Both friends can vote to rematch in a duel.')]
   ]
   modal('rules',tx('게임 방법','How to play'),ico(1),'<div class="guide">'+rows.map(([pic,h,p])=>'<article>'+pic+'<div><h3>'+h+'</h3><p>'+p+'</p></div></article>').join('')+'</div>','<button class="gold" id="gotIt">'+tx('알겠습니다','Got it')+'</button>')
@@ -368,8 +397,8 @@ function upgrades(){
   bind('applyUp',()=>hide())
 }
 function rankModal(){
-  const html=G.ranks.map((p,i)=>'<div class="rank-line '+(p.id===G.human?'mine':'')+'"><b>'+(i+1)+'</b>'+heroArt(p.hero)+'<div><b>'+esc(W.cards[p.code].name[pref.lang])+' '+(p.id===G.human?tx('(나)','(You)'):'')+'</b><small>'+(p.alive?tx('병력 ','Troops ')+p.total+' · '+tx('격파 ','Defeated ')+p.kills:tx('탈락','Eliminated'))+'</small></div><strong>'+p.lands+tx('칸',' tiles')+'</strong></div>').join('')
-  modal('rank',tx('전장 순위','Battle rankings'),ico(3),html+'<p class="instruction">'+tx('전체 영토의 60%인 '+G.map.goal+'칸을 차지하면 즉시 승리합니다.','Take '+G.map.goal+' tiles (60% of the map) for immediate victory.')+'</p>')
+  const html=G.ranks.map((p,i)=>'<div class="rank-line '+(p.id===G.human?'mine':'')+'"><b>'+(i+1)+'</b>'+heroArt(p.hero)+'<div><b>'+esc(W.cards[p.code].name[pref.lang])+' '+(p.id===G.human?tx('(나)','(You)'):p.bot?'BOT':G.duel?'LIVE':'')+'</b><small>'+(p.alive?tx('병력 ','Troops ')+p.total+' · '+tx('격파 ','Defeated ')+p.kills:tx('탈락','Eliminated'))+'</small></div><strong>'+p.lands+tx('칸',' tiles')+'</strong></div>').join('')
+  modal('rank',tx('전장 순위','Battle rankings'),ico(3),html+'<p class="instruction">'+(G.royale?tx('마지막까지 생존하거나 시간 종료 시 영토 1위를 달성하세요.','Survive or lead on land at timeout.'):tx('전체 영토의 60%인 '+G.map.goal+'칸을 차지하면 즉시 승리합니다.','Take '+G.map.goal+' tiles (60% of the map) for immediate victory.'))+'</p>')
 }
 function personal(){
   const p=G.me;if(!p)return
@@ -384,9 +413,9 @@ function lobby(){
 }
 function newRound({duel=null,saved=null,spawn=null,bonus=null,watch=pref.watch}={}){
   hide(false);phase='battle';paused=false;placing=null;map.placing=false;acc=0;endAt=0;queueBonus=null
-  G=duel||saved||new Match(W,{region:pref.region,diff:pref.difficulty,slots:pref.slots,watch,spawn,bonus})
+  G=duel||saved||new Match(W,{region:pref.region,diff:pref.difficulty,slots:seats(pref),watch,spawn,bonus})
   if(saved){
-    Object.assign(pref,{region:G.region,difficulty:G.diff,slots:G.players.map(p=>p.slot),watch:G.human===-1})
+    Object.assign(pref,{region:G.region,difficulty:G.diff,royal:G.royale?G.players.length:0,slots:G.royale?[0,1,2,3]:G.players.map(p=>p.slot),watch:G.human===-1})
     savePref()
   }
   G.emit=onEvent;G.selected=-1;$('match').classList.remove('rushing');delete $('combo').dataset.key
@@ -466,7 +495,7 @@ function onEvent(e){
       if(e.oldCap||G.me.took===1&&!e.chain)message(W.cells[e.i].name[pref.lang]+tx(' 점령!',' captured!'))
     }
     if(e.foe===me&&me>=0){effect('hit');if(e.oldCap)message(tx('수도 함락! 다음 전투를 기다리며 관전할 수 있습니다.','Your capital fell. Watch or queue for the next round.'),4900)}
-    if(e.oldCap&&e.foe!==me)message(W.cards[G.players[e.foe].code].name[pref.lang]+tx('의 수도가 함락됐습니다.',' lost its capital!'))
+    if(e.oldCap&&e.foe!==me)message(G.royale?W.cells[G.players[e.foe].capital].name[pref.lang]+tx(' 탈락 · 생존 ',' out · Alive ')+G.live.length:W.cards[G.players[e.foe].code].name[pref.lang]+tx('의 수도가 함락됐습니다.',' lost its capital!'))
     if(e.foe===me&&(e.oldCap||e.i===G.selected))G.selected=-1
   }else if(e.type==='repel'&&e.p===me){feedback(e);effect('block',e.i);if(G.t-G.lastCapture>2)message(tx('공격이 막혔습니다. 병력을 모아 보세요.','Attack held off. Rally more troops.'),1750)}
   else if(e.type==='continent'&&e.owner===me)message(W.continents[e.c].name[pref.lang?0:1]+tx(' 장악! 이 지역 생산 두 배',' secured! Local growth doubled'))
@@ -493,7 +522,7 @@ function nextGame(join){
   if(join&&bonus==='location'){
     $('spectator').hidden=true;$('inspect').hidden=true;
     hide(false);phase='selection';map.placing=true;placing=performance.now()+20000;paused=true
-    const g=new Match(W,{region:G.region,slots:pref.slots,watch:true})
+    const g=new Match(W,{region:G.region,slots:seats(pref),watch:true})
     for(const i of g.map.ids){g.own[i]=-1;g.arm[i]=1}
     g.count();g.selected=-1;G=g;map.set(G,false)
     $('status').textContent='';$('welcome').hidden=true;$('combo').hidden=true;$('match').classList.add('placing')
@@ -561,12 +590,14 @@ function hud(force=false){
   $('player').hidden=!live;$('inspect').hidden=!live||sel<0;$('orders').hidden=!live;$('spectator').hidden=!!live
   $('match').classList.toggle('inspecting',!!live&&sel>=0)
   $('clock').textContent=fmt(Math.ceil(G.remaining));$('timer').classList.toggle('hot',G.frenzy)
-  $('goal').textContent=(live?p.lands:G.ranks[0].lands)+' / '+G.map.goal+tx('칸',' tiles')
-  $('race').firstElementChild.style.width=Math.min(100,(live?p.lands:G.ranks[0].lands)/G.map.goal*100)+'%'
-  $('speed').textContent=G.duel?'1:1':pref.speed+'×'
-  set('scoreboard',G.players.map(a=>'<button class="faction '+(!a.alive?'out ':'')+(a.id===G.human?'mine':'')+'" style="--c:'+TEAM[a.slot]+'" data-faction="'+a.id+'" title="'+esc(W.cards[a.code].name[pref.lang])+'"><span class="coat">'+heroArt(a.hero)+'</span><span><small>'+esc(a.id===G.human?tx('나','You'):W.cards[a.code].name[pref.lang])+'</small><strong>'+a.lands+'</strong></span></button>').join(''))
+  $('goal').textContent=G.royale?tx('생존 ','Alive ')+G.live.length+' / '+G.players.length:(live?p.lands:G.ranks[0].lands)+' / '+G.map.goal+tx('칸',' tiles')
+  $('race').firstElementChild.style.width=(G.royale?G.live.length/G.players.length*100:Math.min(100,(live?p.lands:G.ranks[0].lands)/G.map.goal*100))+'%'
+  $('speed').textContent=G.duel?(G.royale?'LIVE':'1:1'):pref.speed+'×'
+  const leaders=G.royale?[...(live?[p]:[]),...G.ranks.filter(a=>a.alive&&(!live||a.id!==p.id))].slice(0,4):G.players
+  set('scoreboard',leaders.map(a=>'<button class="faction '+(!a.alive?'out ':'')+(a.id===G.human?'mine':'')+'" style="--c:'+TEAM[a.slot]+'" data-faction="'+a.id+'" title="'+esc(W.cards[a.code].name[pref.lang])+'"><span class="coat">'+heroArt(a.hero)+'</span><span><small>'+esc(a.id===G.human?tx('나','You'):W.cards[a.code].name[pref.lang])+'</small><strong>'+a.lands+'</strong></span></button>').join(''))
   if(!live){
     set('spectator','<span>'+tx('관전 중','Spectating')+'</span><button class="btn-blue" id="join">'+(G.queue?tx('다음 판 참가 ✓','Queued ✓'):tx('다음 판 참가','Join next round'))+'</button>')
+    if(G.duel){$('join').hidden=true;return}
     bind('join',()=>{G.queue=!G.queue;hud(true);save()});return
   }
   const code=p.code

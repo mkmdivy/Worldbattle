@@ -2,6 +2,11 @@ import {marchProgress,realms,stackType,dist} from './engine.mjs?v=motion1'
 export const TEAM=['#3486f4','#f35952','#29bb74','#ffb82c']
 const EDGE=['#123d9c','#a32f3c','#107552','#b86015']
 const LIGHT=['#8bcbff','#ff9d79','#98eda4','#ffe16f']
+for(const color of ['9157ef','ec569c','0ec5c8','fb7930','738499','99cb23','af4755','6464eb','2ba9e8','f392b6','84754f','048780','c7a6fa','ca4380','76d8a1','d09451','ba6bdf','cdf051','735fa6','64894e']){
+  TEAM.push('#'+color)
+  const tint=(a,b)=>'#'+color.match(/../g).map(s=>Math.round(parseInt(s,16)*a+b).toString(16).padStart(2,'0')).join('')
+  EDGE.push(tint(.54,0));LIGHT.push(tint(.62,96))
+}
 const shade=['#aad463','#e1b06a','#e5f3fc','#85c974']
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
 export const ART={}
@@ -211,7 +216,7 @@ export class BattleMap{
       const q=this.point(this.world.cells[e.i]),a=this.point(this.world.cells[e.at]||this.world.cells[e.i])
       if(q.x>0&&q.x<this.w&&q.y>0&&q.y<this.h){
         const angle=Math.atan2(q.y-a.y,q.x-a.x)
-        this.kick={angle,strength:e.oldCap?7:e.gold?5:e.type==='repel'?1.8:2.6,start:performance.now()}
+        this.kick={angle,strength:e.oldCap?4:e.gold?3:e.type==='repel'?1.8:2.6,start:performance.now()}
       }
     }
     if(this.effects.length>65)this.effects.shift()
@@ -233,6 +238,7 @@ export class BattleMap{
     g.fillStyle=grad;g.fillRect(-10,-10,20,20);g.restore()
     g.strokeStyle=team<0?'#5e642e8c':EDGE[team];g.lineWidth=.27;g.stroke(topShape)
     g.strokeStyle=team<0?'#fffbd094':'#fffbea86';g.lineWidth=.23;g.stroke(inside)
+    if(this.tiles.size>=110)this.tiles.delete(this.tiles.keys().next().value)
     this.tiles.set(key,c);return c
   }
   draw(now,remainder=0){
@@ -377,13 +383,13 @@ export class BattleMap{
       const t=tiles[i],p=g.own[i],who=g.players[p],slot=who?.slot,cap=g.capital(i),mine=p>=0&&p===g.human
       let {x,y}=this.point(t)
       if(R<12){
-        if(cap)drawArt(c,'towns',slot,x,y-2,Math.max(12,R*1.6))
+        if(cap)drawArt(c,'towns',slot%4,x,y-2,Math.max(12,R*1.6))
         else if(p>=0){c.beginPath();c.arc(x,y,2,0,Math.PI*2);c.fillStyle='#fff';c.fill()}
         continue
       }
       const size=cap?R*1.26:p>=0?R*.91:t.spec==='wild'?R*.72:R*.92
-      let art=cap?['towns',slot]:prop(t)
-      if(p>=0&&!cap){art=['units',slot*4+stackType(this.world,i,g.arm[i])]}
+      let art=cap?['towns',slot%4]:prop(t)
+      if(p>=0&&!cap){art=['units',(slot%4)*4+stackType(this.world,i,g.arm[i])]}
       let py=y-R*(large?(cap?.30:.23):.17)
       if(detail&&p>=0&&t.spec!=='wild'&&!cap){const propArt=prop(t);drawArt(c,...propArt,x-R*.36,y-R*.26,R*.61);x+=R*.19}
       if(detail&&p<0&&t.spec!=='wild'&&t.id%3===1){const [k,j]=decoration(t);drawArt(c,k,j,x+R*.35,y-R*.19,R*.42)}
@@ -463,7 +469,7 @@ export class BattleMap{
         shadow(c,x,y+size*.25,size*.36,size*.09)
         const stride=this.motion?(now+j*73+m.uid*17)/(m.rush?59:78):0
         const lift=sea?Math.sin(stride*.25)*.033:Math.abs(Math.sin(stride*Math.PI/2))*.065
-        drawArt(c,sea?'towns':'run',sea?14:slot*4+Math.floor(stride)%4,x,y-size*(.19+lift),size*1.14,b.x<a.x)
+        drawArt(c,sea?'towns':'run',sea?14:(slot%4)*4+Math.floor(stride)%4,x,y-size*(.19+lift),size*1.14,b.x<a.x)
         if(j===0)type(c,''+m.n,x,y+size*.35,clamp(size*.44,12,17),'#fff',EDGE[slot],4)
       }
     }
