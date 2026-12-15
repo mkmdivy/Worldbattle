@@ -120,6 +120,7 @@ export function lottery(region,random=Math.random){
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 export const DIFF=['easy','normal','hard']
 export const WINDOW=4.2
+export const chainWindow=n=>n>=8?1.65:n>=5?2.45:n>=3?3.25:WINDOW
 export const RUSH=6
 export const GRACE=60
 export const cost=(p,k)=>p.level[k]>=4?Infinity:[25,55,100,170][p.level[k]]
@@ -262,7 +263,7 @@ export class Match{
   reward(m,i){
     const p=this.players[m.p]
     if(m.auto||(!this.duel&&m.p!==this.human))return {}
-    if(!p.route||this.t-p.last>WINDOW)p.route=[]
+    if(!p.route||this.t-p.last>chainWindow(p.chain))p.route=[]
     if(p.route.includes(i))return {}
     p.route.push(i)
     p.last=this.t
@@ -375,7 +376,7 @@ export class Match{
       this.acc[i]+=dt*this.rate(i)
       if(this.acc[i]>=1){this.arm[i]++;this.acc[i]--}
     }
-    for(const p of this.players)if(p.chain&&this.t-p.last>WINDOW){
+    for(const p of this.players)if(p.chain&&this.t-p.last>chainWindow(p.chain)){
       p.chain=0;p.route=[]
       if(p.id===this.human)this.combo=0
     }

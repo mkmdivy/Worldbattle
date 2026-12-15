@@ -263,3 +263,12 @@ test('Online combo and rush belong to the correct participant',()=>{
   assert.equal(g.me.chain,3);assert.equal(g.me.rushUntil,6)
   assert.equal(g.combo,3)
 })
+test('Streak window tightens at milestones but rush lasts the full six seconds',()=>{
+  const g=match(),p=g.me
+  for(const i of g.map.ids.slice(0,3))g.reward({p:0},i)
+  g.t=3.24;g.step(.005);assert.equal(p.chain,3)
+  g.step(.02);assert.equal(p.chain,0)
+  assert.ok(p.rushUntil>g.t)
+  assert.equal(g.reward({p:0},g.map.ids[0]).chain,1)
+  assert.equal(p.best,3)
+})
