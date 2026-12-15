@@ -119,6 +119,9 @@ export function lottery(region,random=Math.random){
 }
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 export const DIFF=['easy','normal','hard']
+export const WINDOW=4.2
+export const chainWindow=n=>n>=8?1.65:n>=5?2.45:n>=3?3.25:WINDOW
+export const RUSH=6
 export const GRACE=60
 export const cost=(p,k)=>p.level[k]>=4?Infinity:[25,55,100,170][p.level[k]]
 export const HARD=99
@@ -237,7 +240,7 @@ export class Match{
     n=Math.min(this.arm[src]-1,Math.floor(n));if(n<1)return false
     if(this.own[target]===id)n=Math.min(n,HARD-this.arm[target]-this.incoming(target,id))
     if(n<1)return false
-    const m={uid:this.nextID++,at:src,path,p:id,n,k:0,kind:stackType(this.world,src,n),auto}
+    const m={uid:this.nextID++,at:src,path,p:id,n,k:0,kind:stackType(this.world,src,n),auto,rush:!auto&&this.players[id].rushUntil>this.t}
     this.arm[src]-=n;this.marches.push(m);this.event('depart',{m});return true
   }
   incoming(i,id){return this.marches.reduce((n,m)=>n+(m.p===id&&m.path.at(-1)===i?m.n:0),0)}
@@ -256,6 +259,24 @@ export class Match{
     }
     this.players[id].next=this.t+4.5;return n
   }
+  // A new tile, rather than a repeat trade across one border, advances the chain.
+  reward(m,i){
+    const p=this.players[m.p]
+    if(m.auto||(!this.duel&&m.p!==this.human))return {}
+    if(!p.route||this.t-p.last>chainWindow(p.chain))p.route=[]
+    if(p.route.includes(i))return {}
+    p.route.push(i)
+    p.last=this.t
+    p.chain=p.route.length
+    p.best=Math.max(p.best||0,p.chain)
+    const bonus=Math.min(HARD-this.arm[i],Math.min(3,p.chain-1))
+    this.arm[i]+=bonus
+    const gold=p.chain===3?6:p.chain===5?12:p.chain===8?20:0
+    p.coins+=gold
+    if(p.chain===3||p.chain===5||p.chain===8)p.rushUntil=this.t+RUSH
+    if(m.p===this.human){this.combo=p.chain;this.lastCapture=this.t}
+    return {chain:p.chain,bonus,gold}
+  }
   battle(m,i){
     if(!this.players[m.p].alive)return
     if(this.shield(i)){if(this.own[m.at]===m.p)this.arm[m.at]=Math.min(HARD,this.arm[m.at]+m.n);return}
@@ -265,28 +286,34 @@ export class Match{
     if(impact>wall){
       this.arm[i]=Math.max(1,Math.min(HARD,Math.round(m.n*(1-wall/impact))))
       this.own[i]=m.p;this.acc[i]=0;this.players[m.p].took++;this.players[m.p].coins+=this.world.cells[i].city?6:3
-      if(this.duel){
-        const p=this.players[m.p]
-        p.chain=this.t-(p.last??-10)<=3?Math.min(9,p.chain+1):1;p.last=this.t
-        this.arm[i]=Math.min(HARD,this.arm[i]+Math.min(5,p.chain-1))
-        if(m.p===this.human){this.combo=p.chain;this.lastCapture=this.t}
-      }else if(m.p===this.human){this.combo=this.t-this.lastCapture<=3?Math.min(9,this.combo+1):1;this.lastCapture=this.t;this.arm[i]=Math.min(HARD,this.arm[i]+Math.min(5,this.combo-1))}
+      const reward=this.reward(m,i)
       if(oldCap){
         const loser=this.players[foe];loser.alive=false;loser.home=-1;this.players[m.p].kills++
         for(const k of this.map.ids)if(this.own[k]===foe)this.own[k]=m.p
         this.marches=this.marches.filter(x=>x.p!==foe)
       }
-      this.event('capture',{i,foe,p:m.p,oldCap,before,at:m.at,sent:m.n,survivors:this.arm[i]});this.updateRegions()
+      this.event('capture',{i,foe,p:m.p,oldCap,before,...reward,auto:m.auto,at:m.at,sent:m.n,survivors:this.arm[i]});this.updateRegions()
     }else{
-      this.arm[i]=Math.max(1,Math.round(before*(1-impact/wall)));this.event('repel',{i,p:m.p,foe,at:m.at,sent:m.n,lost:before-this.arm[i]})
+      this.arm[i]=Math.max(1,Math.round(before*(1-impact/wall)));this.event('repel',{i,p:m.p,foe,auto:m.auto,at:m.at,sent:m.n,lost:before-this.arm[i]})
     }
   }
   advance(dt){
     const arrivals=[]
     for(const m of this.marches){
       const dur=Math.min(3,Math.max(.66,dist(this.world.cells[m.at],this.world.cells[m.path[0]])/17.32*.91))
-      m.k+=dt/dur*(this.perk(this.players[m.p],'horse')?1.25:1)*(this.frenzy?1.3:1)
+      m.k+=dt/dur*(m.rush?1.5:1)*(this.perk(this.players[m.p],'horse')?1.25:1)*(this.frenzy?1.3:1)
       if(m.k>=1)arrivals.push(m)
+    }
+    // Resolve synchronized arrivals from multiple source tiles as one attack.
+    const groups=new Map()
+    for(const m of arrivals){
+      const target=m.path[0]
+      if(m.path.length!==1||this.own[target]===m.p)continue
+      const key=m.p+'/'+target,lead=groups.get(key)
+      if(!lead){groups.set(key,m);continue}
+      lead.n+=m.n
+      lead.auto=lead.auto&&m.auto
+      this.marches.splice(this.marches.indexOf(m),1)
     }
     for(const m of arrivals){
       if(!this.players[m.p].alive)continue
@@ -348,6 +375,10 @@ export class Match{
       if(this.arm[i]>=(this.capital(i)?45:30)||this.arm[i]+this.incoming(i,id)>=HARD){this.acc[i]=0;continue}
       this.acc[i]+=dt*this.rate(i)
       if(this.acc[i]>=1){this.arm[i]++;this.acc[i]--}
+    }
+    for(const p of this.players)if(p.chain&&this.t-p.last>chainWindow(p.chain)){
+      p.chain=0;p.route=[]
+      if(p.id===this.human)this.combo=0
     }
     this.advance(dt);this.count()
     for(const p of this.live){

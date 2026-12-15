@@ -1,7 +1,7 @@
-import {initSound,playFx,duckVoice} from './audio.mjs?v=duel3'
-import {linkRoom,command,duelFrame,receiveFrame} from './duel.mjs?v=duel3'
-import {MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs?v=duel3'
-import {BattleMap,preload,TEAM} from './map.mjs?v=duel3'
+import {initSound,playFx,duckVoice} from './audio.mjs?v=rush1'
+import {linkRoom,command,duelFrame,receiveFrame} from './duel.mjs?v=rush1'
+import {chainWindow,RUSH,MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs?v=rush1'
+import {BattleMap,preload,TEAM} from './map.mjs?v=rush1'
 
 const $=id=>document.getElementById(id)
 const shapes={
@@ -26,14 +26,14 @@ const bind=(id,fn)=>{$(id).onclick=fn}
 const label=(id,txt)=>{const a=$(id);a.setAttribute('aria-label',txt);a.title=txt}
 const set=(key,html)=>{const e=$(key);if(e._html!==html){e.innerHTML=html;e._html=html}}
 const onMany=(attr,fun)=>document.querySelectorAll('#modal [data-'+attr+']').forEach(el=>el.onclick=()=>fun(el.dataset[attr],el))
-const pref={lang:0,region:'world',slots:[0,1,2,3],difficulty:'normal',watch:false,fxLevel:70,voiceLevel:75,sound:true,speech:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,labels:true,speed:1,...read('pref',{})}
+const pref={lang:0,region:'world',slots:[0,1,2,3],difficulty:'normal',watch:false,haptic:true,fxLevel:70,voiceLevel:75,sound:true,speech:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,labels:true,speed:1,...read('pref',{})}
 if(!(pref.region in MODES))pref.region='world'
 const tx=(ko,en)=>pref.lang?en:ko
 const names=()=>[tx('쉬움','Easy'),tx('보통','Normal'),tx('어려움','Hard')]
 const specText=(type)=>({range:tx('궁수탑','Archer tower'),fort:tx('요새','Fort'),mine:tx('금광','Gold mine'),wild:tx('평야','Field')})[type]
 const roleText=type=>({range:tx('주변 2칸 원거리 지원','Ranged support within 2 tiles'),fort:tx('방어력 +23%','Defense +23%'),mine:tx('초당 골드 +0.21','+0.21 gold/s'),wild:tx('기본 병력 생산','Recruits infantry')})[type]
 const savePref=()=>store('pref',pref)
-let W,map,G=null,booted=false,popup='',resume=null,phase='lobby',paused=true,lastTime=0,acc=0,endAt=0,queueBonus=null,placing=null,comboEnd=0,msgUntil=0,tipUntil=0,welcomeEnd=0,history=read('history',[]),menuOptions=null,heroIndex=0,rareOnly=false,ctx=null,voiceAt=-1e9,rollback=null,readyAt=0,saveError=false,languageReturn=null
+let W,map,G=null,booted=false,popup='',resume=null,phase='lobby',paused=true,lastTime=0,acc=0,endAt=0,queueBonus=null,placing=null,impactUntil=0,msgUntil=0,tipUntil=0,welcomeEnd=0,history=read('history',[]),menuOptions=null,heroIndex=0,rareOnly=false,ctx=null,voiceAt=-1e9,rollback=null,readyAt=0,saveError=false,languageReturn=null
 const unlocked=new Set(read('unlocked',[]))
 let lastUI=0,lastD=0,lastSaved=0
 let noticeTimer
@@ -122,6 +122,7 @@ function packet(f){
   if(fresh&&(f.over||phase==='result'&&!localReady))return
   const g=fresh?new Match(W,{duel:true,region:f.region,slots:[0,1]}):G
   if(!g?.duel||!receiveFrame(g,f))return
+  g.frameAt=performance.now()
   if(fresh){localReady=remoteReady=false;newRound({duel:g})}
   if(Array.isArray(f.events))for(const e of f.events){
     if(!e||!['capture','support','repel','frenzy'].includes(e.type))continue
@@ -136,11 +137,17 @@ function remote(...args){
   if(!room||room.host||!G?.duel)return false
   room.send({type:'cmd',args});return true
 }
+function logResult(){
+  const p=G.me
+  if(!p)return
+  history.unshift({hero:p.hero,code:p.code,win:G.winner===p.id,lands:p.lands,t:G.t,region:G.region,best:p.best||0,duel:!!G.duel})
+  history=history.slice(0,40);store('history',history)
+}
 function duelResult(){
   phase='result';endAt=0;paused=true
   const won=G.winner===G.human
   modal('result',won?tx('승리!','Victory!'):tx('패배','Defeat'),ico(3),
-    '<div class="result">'+heroArt(G.ranks[0].hero)+'<h3>'+esc(W.cards[G.ranks[0].code].name[pref.lang])+tx('의 승리!',' wins!')+'</h3></div>'+stats([[fmt(G.t),tx('시간','Time')],[G.me.took,tx('점령','Captures')],[G.me.maxLands,tx('최대 영토','Peak lands')]]),
+    '<div class="result">'+heroArt(G.ranks[0].hero)+'<h3>'+esc(W.cards[G.ranks[0].code].name[pref.lang])+tx('의 승리!',' wins!')+'</h3></div>'+stats([[fmt(G.t),tx('시간','Time')],[Number(G.me.took),tx('점령','Captures')],[Number(G.me.best)||0,tx('최고 콤보','Best combo')]]),
     '<button id="homeD" class="btn-dark">'+tx('나가기','Leave')+'</button><button id="rematch" class="gold">'+tx('재대결','Rematch')+'</button>')
   bind('homeD',lobby)
   bind('rematch',()=>{if(!room)return;localReady=true;room.send({type:'again'});$('rematch').textContent=tx('응답 대기 중','Waiting');if(room.host&&remoteReady)beginDuel()})
@@ -275,10 +282,11 @@ function rules(pausing=false){
   const rows=[
     [ico(9),tx('어디에서 시작할까요?','A new origin every time'),tx('전장에 속한 육지의 면적에 비례해 출신국이 정해집니다. 세계전에는 다섯 슈퍼 국가를 뽑는 0.5% 특별 추첨도 있습니다. 깃발이 꽂힌 성이 수도입니다.','Your nation is drawn by land area in the region. World battles include a 0.5% rare draw for five special origins. The flag marks your capital.')],
     [art('units',0),tx('병사를 보내세요','Send a squad'),tx('노란 점선은 인접 병력으로 우세한 칸입니다. 한 번 누르면 주변 아군이 함께 출정합니다. 한 부대만 보내려면 내 칸에서 목적지까지 드래그하세요. 우측 미니맵을 누르면 그곳으로 이동합니다.','Tap a dotted gold tile to attack with nearby allies. Drag from a friendly tile to send one stack. Tap the mini-map to move the camera.')],
+    [ico(0),tx('연속 점령과 돌파','Combo rush'),tx('직접 출정해 4.2초 안에 다른 칸을 점령하면 콤보가 이어집니다. 3·5·8콤보부터 제한 시간이 3.25초, 2.45초, 1.65초로 줄어듭니다. 2콤보부터 새 영토에 최대 3명이 합류합니다. 3·5·8콤보에서 골드 6·12·20개를 얻고 6초간 직접 출정하는 부대가 50% 빨라집니다. 자동 출정과 같은 칸 재점령은 콤보에 포함되지 않습니다.','Capture different tiles manually within 4.2 seconds to chain. At 3, 5 and 8 the window shrinks to 3.25, 2.45 and 1.65 seconds. Earn up to 3 extra troops per capture. At 3, 5 and 8, collect 6, 12 and 20 gold and launch 50% faster for 6 seconds. Auto moves and repeated tiles do not count.')],
     [ico(14),tx('올인할지, 절반을 남길지','Decide how many to send'),tx('전부를 선택해도 수비병 1명은 남습니다. 내 칸을 누른 뒤 모으기로 연결된 병력을 집결하세요. 자동 모드에서는 유리한 국경을 스스로 공략합니다.','All keeps one defender home. Half splits the stack. Select a friendly tile and tap Gather to rally connected armies. Auto advances when the odds look good.')],
     [art('legends',8),tx('어떤 도시부터 차지할까요?','Choose the next town'),tx('병력 10명 이상인 궁수탑과 수도는 2칸 이내 적을 지원 사격합니다. 요새는 방어력 23%가 추가되고 금광은 골드를 생산합니다. 전장 안에서 한 대륙을 모두 점령하면 그곳의 병력 생산이 두 배가 됩니다.','Towers and capitals with 10 troops support fights up to two tiles away. Forts add 23% defense and mines earn gold. A full continent doubles its recruitment.')],
     [ico(5),tx('수도를 지키세요','Protect your capital'),tx('첫 60초는 수도 보호 시간입니다. 이후에는 수도를 잃으면 모든 땅을 빼앗깁니다. 60%를 점령하거나 최후까지 남으면 승리합니다. 마지막 20% 시간에는 생산과 이동이 빨라지며, 시간이 끝나면 영토가 가장 넓은 진영이 이깁니다.','Capitals are protected for 60 seconds. Losing one transfers your lands. Control 60%, be the last faction, or lead when time runs out. The last fifth of each match speeds up growth and marches.')],
-    [ico(3),tx('승자의 특전','Champion’s choice'),tx('승리하면 다음 판의 출발지를 고르거나 생산 두 배를 선택할 수 있습니다. 관전 중 다음 판에 참가할 수도 있습니다. 이 기기에서 봇과 진행하는 전투입니다.','Win a round to choose your next spawn or double recruitment. Queue from spectator mode to join the next round. All matches run locally against bots.')]
+    [ico(3),tx('승자의 특전','Champion’s choice'),tx('승리하면 다음 판의 출발지를 고르거나 생산 두 배를 선택할 수 있습니다. 관전 중 다음 판에 참가할 수도 있습니다. 우승 특전은 봇 전용입니다. 친구 대전은 두 분이 재대결을 선택하면 이어집니다.','Win a round to choose your next spawn or double recruitment. Queue from spectator mode to join the next round. Perks apply to solo play. Both friends can vote to rematch in a duel.')]
   ]
   modal('rules',tx('게임 방법','How to play'),ico(1),'<div class="guide">'+rows.map(([pic,h,p])=>'<article>'+pic+'<div><h3>'+h+'</h3><p>'+p+'</p></div></article>').join('')+'</div>','<button class="gold" id="gotIt">'+tx('알겠습니다','Got it')+'</button>')
   bind('gotIt',closePopup)
@@ -294,7 +302,7 @@ function showSettings(battle=false){
   const slider=(k,label)=>'<label class="volume"><span>'+label+'</span><input type="range" min="0" max="100" data-vol="'+k+'" value="'+pref[k]+'"><output>'+pref[k]+'</output></label>'
   let html=row(tx('언어','Language'),'lang',['한국어','English'],[0,1],pref.lang)+(G?.duel?'<p class="sub">'+tx('친구 대전 · '+(room?.path==='direct'?'직접 연결':'중계 연결')+' · 1배속','Live duel · '+room?.path+' · 1×')+'</p>':row(tx('게임 속도','Speed'),'speed',['1×','2×','4×'],[1,2,4],pref.speed))
     +setting('sound',tx('전체 소리','Master sound'))
-    +slider('fxLevel',tx('효과음','Effects'))+slider('voiceLevel',tx('음성','Voice'))+setting('speech',tx('지휘관 음성','Commander voices'))+setting('motion',tx('화면 효과','Motion effects'))+setting('labels',tx('도시 이름','City names'))
+    +slider('fxLevel',tx('효과음','Effects'))+slider('voiceLevel',tx('음성','Voice'))+setting('speech',tx('지휘관 음성','Commander voices'))+setting('motion',tx('화면 효과','Motion effects'))+setting('labels',tx('도시 이름','City names'))+(navigator.vibrate?setting('haptic',tx('타격 진동','Haptics')):'')
     +'<div class="setting"><strong>'+tx('도움말','Help')+'</strong><button class="pill" id="settingsHelp">'+tx('게임 방법','How to play')+'</button></div>'
     +'<p class="instruction">'+tx('소리를 켜면 기기에 설치된 언어로 지휘관 대사를 재생합니다.','Commander voices use speech languages installed on your device.')+'</p>'
   if(!battle)html+='<p class="minor">World Battle · <a href="https://github.com/mkmdivy/Worldbattle" target="_blank" rel="noopener">GitHub</a> · Natural Earth · <a href="art/OFL-Jua.txt" target="_blank">Jua</a> / <a href="art/OFL-Lilita.txt" target="_blank">Lilita One</a></p>'
@@ -327,11 +335,11 @@ function codex(){
   onMany('hero',(v,el)=>{heroIndex=+v;$('heroPreview').innerHTML=heroDetails(heroIndex);document.querySelectorAll('.hero-card').forEach(e=>e.classList.toggle('selected',el===e));voices();$('content').scrollTo({top:0,behavior:pref.motion?'smooth':'instant'})})
   onMany('filter',k=>{rareOnly=k==='rare';heroIndex=rareOnly?24:0;codex()})
 }
-const stats=items=>'<div class="stats">'+items.map(([v,k])=>'<div><strong>'+v+'</strong><small>'+k+'</small></div>').join('')+'</div>'
+const stats=items=>'<div class="stats">'+items.map(([v,k])=>'<div><strong>'+esc(v)+'</strong><small>'+k+'</small></div>').join('')+'</div>'
 function records(){
   const list=history.slice(0,40),wins=list.filter(e=>e.win).length
   const html=stats([[list.length,tx('최근 전투','Battles')],[wins,tx('승리','Wins')],[list.length?Math.round(wins/list.length*100)+'%':'0%',tx('승률','Win rate')]])+
-    (list.length?'<div class="history-list">'+list.map(e=>'<div>'+heroArt(e.hero)+'<div><b>'+esc(W.cards[e.code]?.name[pref.lang]||e.code)+'</b><small>'+MODES[e.region][pref.lang]+' · '+fmt(e.t)+' · '+e.lands+tx('칸',' tiles')+'</small></div><strong>'+(e.win?tx('승리','Victory'):tx('패배','Defeat'))+'</strong></div>').join('')+'</div>':'<div class="empty">'+ico(3)+tx('아직 완료한 전투가 없습니다.','No finished battles yet.')+'</div>')
+    (list.length?'<div class="history-list">'+list.map(e=>'<div>'+heroArt(e.hero)+'<div><b>'+(e.duel?'1:1 · ':'')+esc(W.cards[e.code]?.name[pref.lang]||e.code)+'</b><small>'+MODES[e.region][pref.lang]+' · '+fmt(e.t)+' · '+e.lands+tx('칸',' tiles')+(e.best?' · ×'+Number(e.best):'')+'</small></div><strong>'+(e.win?tx('승리','Victory'):tx('패배','Defeat'))+'</strong></div>').join('')+'</div>':'<div class="empty">'+ico(3)+tx('아직 완료한 전투가 없습니다.','No finished battles yet.')+'</div>')
   modal('records',tx('전투 기록','Battle records'),ico(3),html+'<p class="minor">'+tx('이 기기에서 끝낸 최근 40경기를 기록합니다.','Shows the last 40 rounds completed on this device.')+'</p>')
 }
 function upgrades(){
@@ -368,7 +376,7 @@ function newRound({duel=null,saved=null,spawn=null,bonus=null,watch=pref.watch}=
     Object.assign(pref,{region:G.region,difficulty:G.diff,slots:G.players.map(p=>p.slot),watch:G.human===-1})
     savePref()
   }
-  G.emit=onEvent;G.selected=-1
+  G.emit=onEvent;G.selected=-1;impactUntil=0;$('match').classList.remove('rushing');delete $('combo').dataset.key
   $('lobby').hidden=true;$('match').hidden=false;$('welcome').hidden=true
   $('status').textContent='';$('prompt').textContent='';$('combo').hidden=true;$('notice').textContent=''
   map.set(G,true,!saved);syncLobby()
@@ -378,7 +386,7 @@ function newRound({duel=null,saved=null,spawn=null,bonus=null,watch=pref.watch}=
     $('welcome').innerHTML=heroArt(p.hero)+'<div><b>'+(c.rare?'★ ':'')+esc(c.name[pref.lang])+' · '+esc(W.cells[p.home].name[pref.lang])+'</b><small>'+esc(line)+' &nbsp; '+tx('내 수도','My capital')+'</small></div>'
     $('welcome').hidden=!!saved;welcomeEnd=performance.now()+3900
     if(!saved){voiceAt=-1e9;speak(c.code)}
-    if(!saved)hint(tx('노란 점선을 눌러 공격 · 드래그로 전력 비교','Tap to attack · Drag to compare'),5400)
+    if(!saved)hint(tx('노란 점선을 연달아 눌러 3콤보에 도전하세요','Chain 3 gold tiles to trigger a rush'),5400)
   }
   readyAt=performance.now()+(saved?0:1700);lastTime=performance.now();hud(true);save()
 }
@@ -390,6 +398,41 @@ function play(){
   }
   newRound()
 }
+let buzzAt=-1000
+function feedback(e){
+  if(e.auto||!pref.motion||popup||document.hidden)return
+  const now=performance.now(),heavy=e.oldCap||e.gold>0
+  if(e.type==='capture'&&!G.duel&&pref.speed===1)impactUntil=now+(heavy?82:42)
+  if(pref.haptic&&navigator.vibrate&&now-buzzAt>160){
+    buzzAt=now
+    try{navigator.vibrate(heavy?[16,28,30]:e.type==='repel'?8:15)}catch{}
+  }
+}
+function streak(now){
+  const p=G.me,el=$('combo')
+  if(!p?.alive||phase!=='battle'){el.hidden=true;return}
+  const chain=Number.isInteger(p.chain)?p.chain:0
+  const duration=chainWindow(chain)
+  const left=chain?Math.max(0,duration-(G.t-p.last)):0
+  const rush=Math.max(0,(p.rushUntil||0)-G.t)
+  if(!left&&!rush){el.hidden=true;$('match').classList.remove('rushing');return}
+  el.hidden=false
+  const key=[p.last,chain,!!rush,pref.lang].join(':')
+  if(key!==el.dataset.key){
+    el.dataset.key=key
+    el.classList.toggle('hot',rush>0)
+    $('chainNo').textContent=chain?'×'+chain:'1.5×'
+    $('chainTitle').textContent=rush?tx('돌파!','RUSH!'):chain===1?tx('연속 점령 도전','CHAIN START'):'COMBO'
+    const next=[3,5,8].find(n=>n>chain)
+    $('chainPerk').textContent=rush?tx('출정 속도 +50%','March +50%'):next?tx((next-chain)+'칸 더 점령 시 돌파',next-chain+' more for rush'):tx('최고 기록 도전','Keep going!')
+    if(pref.motion&&chain&&el.animate)el.animate([{scale:1.13,rotate:'-3deg'},{scale:.97,offset:.6},{scale:1}],{duration:290,easing:'ease-out'})
+  }
+  $('chainTime').textContent=(Math.ceil((left||rush)*10)/10).toFixed(1)+'s'
+  if(rush&&left)$('chainPerk').textContent=tx('속도 +50% · ','Speed +50% · ')+Math.ceil(rush)+'s'
+  $('chainFill').style.transform='scaleX('+(left?left/duration:rush/RUSH)+')'
+  $('rushFill').style.transform='scaleX('+rush/RUSH+')'
+  $('match').classList.toggle('rushing',rush>0)
+}
 function onEvent(e){
   if(room?.host&&G.duel&&['capture','repel','support','frenzy'].includes(e.type))events.push(e)
   map.fx(e)
@@ -399,25 +442,28 @@ function onEvent(e){
   if(e.type==='depart'&&e.m.p===me&&e.m.auto)effect('send',e.m.at)
   if(e.type==='capture'){
     if(e.p===me){
-      effect('coin',e.i);if(G.combo>1){$('combo').textContent='COMBO ×'+G.combo;$('combo').hidden=false;comboEnd=performance.now()+1150}
-      if(e.oldCap||G.me.took===1||G.combo>=3)speak(G.me.code,false,'capture')
-      if(e.oldCap||G.me.took===1)message(W.cells[e.i].name[pref.lang]+tx(' 점령!',' captured!'))
+      effect(e.gold||e.oldCap?'breakthrough':e.chain>1?'chain':'coin',e.i)
+      feedback(e)
+      if(e.chain){$('welcome').hidden=true;hint('',0);$('status').textContent=''}
+      if(e.oldCap||G.me.took===1||e.gold)speak(G.me.code,false,'capture')
+      if(e.oldCap||G.me.took===1&&!e.chain)message(W.cells[e.i].name[pref.lang]+tx(' 점령!',' captured!'))
     }
     if(e.foe===me&&me>=0){effect('hit');if(e.oldCap)message(tx('수도 함락! 다음 전투를 기다리며 관전할 수 있습니다.','Your capital fell. Watch or queue for the next round.'),4900)}
     if(e.oldCap&&e.foe!==me)message(W.cards[G.players[e.foe].code].name[pref.lang]+tx('의 수도가 함락됐습니다.',' lost its capital!'))
     if(e.foe===me&&(e.oldCap||e.i===G.selected))G.selected=-1
-  }else if(e.type==='repel'&&e.p===me){effect('hit');if(G.t-G.lastCapture>2)message(tx('공격이 막혔습니다. 병력을 모아 보세요.','Attack held off. Rally more troops.'),1750)}
+  }else if(e.type==='repel'&&e.p===me){feedback(e);effect('block',e.i);if(G.t-G.lastCapture>2)message(tx('공격이 막혔습니다. 병력을 모아 보세요.','Attack held off. Rally more troops.'),1750)}
   else if(e.type==='continent'&&e.owner===me)message(W.continents[e.c].name[pref.lang?0:1]+tx(' 장악! 이 지역 생산 두 배',' secured! Local growth doubled'))
   else if(e.type==='frenzy'){if(G.me)speak(G.me.code,false,'rush');message(tx('최종 격돌! 생산과 행군이 빨라집니다.','Final rush! Faster recruitment and marches.'),4100)}
   else if(e.type==='finish')result()
 }
 function result(){
+  logResult()
   if(G.me){voiceAt=-1e9;speak(G.me.code,false,G.winner===G.human?'win':'lose')}
   if(G.duel){broadcast(true);duelResult();return}
   phase='result';paused=true;savePref();store('save',null);resume=null
   const w=G.players[G.winner],p=G.me,won=w.id===G.human,c=W.cards[w.code]
-  if(p){history.unshift({hero:p.hero,code:p.code,win:won,lands:p.lands,t:G.t,region:G.region});history=history.slice(0,40);store('history',history)}
-  const gameStats=stats([[fmt(G.t),tx('전투 시간','Duration')],[(p||w).took,tx('점령 횟수','Captures')],[(p||w).maxLands,tx('최대 영토','Peak lands')]])
+
+  const gameStats=stats([[fmt(G.t),tx('전투 시간','Duration')],[p?p.best||0:w.took,p?tx('최고 콤보','Best combo'):tx('점령 횟수','Captures')],[(p||w).maxLands,tx('최대 영토','Peak lands')]])
   const prize=won?'<p class="sub">'+tx('다음 전투의 특전을 선택하세요.','Select a perk for the next round.')+'</p><div class="perks"><button class="perk-card selected" data-prize="double">'+ico(6)+tx('병력 생산 두 배','Double recruits')+'</button><button class="perk-card" data-prize="location">'+ico(2)+tx('시작 위치 지정','Pick your start')+'</button></div>':''
   queueBonus=won?'double':null
   modal('result',!p?tx('전투 종료','Battle over'):won?tx('승리!','Victory!'):tx('패배','Defeat'),ico(3),'<div class="result">'+heroArt(w.hero)+'<h3>'+esc(c.name[pref.lang])+tx('의 승리!',' wins!')+'</h3></div>'+gameStats+prize+'<div class="sub" id="countdown"></div>','<button class="btn-dark" id="resultHome">'+tx('메인 화면','Home')+'</button><button class="gold" id="again">'+tx('다시 전투','Play again')+'</button>')
@@ -515,9 +561,9 @@ function hud(force=false){
 function frame(now){
   const dt=Math.max(0,Math.min(.4,(now-lastTime)/1000));lastTime=now
   if(G?.duel&&phase==='battle'&&popup==='upgrades'&&now-lastUI>=350){lastUI=now;const gold=$('content').querySelector('.sub');if(gold)gold.textContent=tx('보유 골드 ','Gold ')+Math.floor(G.me.coins)+' · +'+G.income(G.me).toFixed(1)+tx(' /초',' /s');document.querySelectorAll('[data-buy]').forEach(b=>b.disabled=cost(G.me,+b.dataset.buy)>G.me.coins)}
-  if(phase==='battle'&&G&&!paused&&now>=readyAt&&(!G.duel||room?.host)){
+  if(phase==='battle'&&G&&!paused&&now>=impactUntil&&now>=readyAt&&(!G.duel||room?.host)){
     acc+=dt*(G.duel?1:pref.speed)
-    while(acc>=.08&& !G.over){G.step(.08);acc-=.08}
+    while(acc>=.08&&!G.over){G.step(.08);acc-=.08;if(now<impactUntil)break}
     if(G.duel&&!G.over)broadcast()
     if(now-lastSaved>4200){lastSaved=now;save()}
   }
@@ -536,7 +582,7 @@ function frame(now){
     if(now>welcomeEnd)$('welcome').hidden=true
     if(now>msgUntil)$('status').textContent=''
     if(now>tipUntil&&phase!=='selection')$('prompt').textContent=''
-    if(now>comboEnd)$('combo').hidden=true
+    streak(now)
   }
   requestAnimationFrame(frame)
 }
