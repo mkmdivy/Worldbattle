@@ -1,3 +1,4 @@
+import {active,boost,tickCampaign,spend,clearOrder} from './campaign.mjs?v=atlas2'
 // World Battle. All gameplay is independent of the scene and DOM.
 export const MODES = {
   europe:   ['유럽','Europe',8,[-12,60,25,71]],
@@ -130,7 +131,7 @@ const pick=(arr,rng)=>arr[Math.floor(arr.length*rng())]
 export function marchRate(g,m){
   const cells=g.world.cells
   const duration=Math.min(3,Math.max(.66,dist(cells[m.at],cells[m.path[0]])/17.32*.91))
-  return (m.rush?1.5:1)*(g.perk(g.players[m.p],'horse')?1.25:1)*(g.frenzy?1.3:1)/duration
+  return (active(g.players[m.p],'boots',g.t)?1.65:1)*(m.rush?1.5:1)*(g.perk(g.players[m.p],'horse')?1.25:1)*(g.frenzy?1.3:1)/duration
 }
 export function marchProgress(g,m,now,remainder,history){
   const remote=g.duel&&g.human>0,rate=marchRate(g,m)
@@ -214,7 +215,7 @@ export class Match{
   rate(i){
     const p=this.players[this.own[i]];if(!p)return 0
     const t=this.world.cells[i];const r=p.home===i?.64:t.city===2?.32:t.city===1?.23:.15
-    return r*(p.boost?2:1)*(this.perk(p,'supply')?1.4:1)*(1+p.level[0]*.2)*(this.contOwner[t.cont]===p.id?2:1)*(this.frenzy?1.7:1)
+    return r*(p.boost?2:1)*(this.perk(p,'supply')?1.4:1)*(1+p.level[0]*.2+boost(p))*(active(p,'chest',this.t)?2:1)*(this.contOwner[t.cont]===p.id?2:1)*(this.frenzy?1.7:1)
   }
   income(p){return (.63+.075*p.lands+.21*p.mines)*(this.perk(p,'gold')?(p.code==='MC'?1.6:1.2):1)}
   recruit(id,i){
@@ -273,10 +274,10 @@ export class Match{
   }
   strength(i,id,force){
     const p=this.players[id],def=this.players[this.own[i]]
-    const atk=force*(1+p.level[1]*.135)*(this.perk(p,'charge')?(p.code==='SM'?1.35:1.12):1)
+    const atk=force*(1+p.level[1]*.135+boost(p))*(active(p,'banner',this.t)?1.4:1)*(this.perk(p,'charge')?(p.code==='SM'?1.35:1.12):1)
     let guard=(this.capital(i)?1.35:1)*(this.world.cells[i].spec==='fort'?1.23:1)
     if(def?.home===i&&def.guardUntil>this.t)guard*=1.8
-    if(def)guard*=(1+def.level[2]*.135)*(this.perk(def,'guard')?(def.code==='VA'?1.4:1.15):1)
+    if(def)guard*=(1+def.level[2]*.135+boost(def))*(active(def,'wall',this.t)?1.4:1)*(this.perk(def,'guard')?(def.code==='VA'?1.4:1.15):1)
     return [atk,Math.max(1,this.arm[i])*guard]
   }
   odds(i,id,n){
@@ -401,7 +402,7 @@ export class Match{
       this.own[i]=m.p;this.acc[i]=0;this.players[m.p].took++;this.players[m.p].coins+=this.world.cells[i].city?6:3
       const reward=this.reward(m,i)
       if(oldCap){
-        const loser=this.players[foe];loser.alive=false;loser.home=-1;this.players[m.p].kills++
+        const loser=this.players[foe];clearOrder(loser);loser.alive=false;loser.home=-1;this.players[m.p].kills++
         for(const k of this.map.ids)if(this.own[k]===foe)this.own[k]=m.p
         this.marches=this.marches.filter(x=>x.p!==foe)
       }
@@ -495,11 +496,14 @@ export class Match{
     this.advance(dt);this.resolvePlans();this.count()
     for(const p of this.live){
       p.coins+=dt*this.income(p)
+      tickCampaign(this,p)
       if((this.duel?p.bot:p.id!==this.human)&&this.t>=p.upgradeAt){
-        let k=p.level.indexOf(Math.min(...p.level));this.upgrade(p.id,k)
+        const k=p.level.indexOf(Math.min(...p.level))
+        if(p.coins>=120&&p.level[k]>=2)spend(this,p.id,['supply','banner','wall','crown','chest'][p.id%5])
+        this.upgrade(p.id,k)
         p.upgradeAt=this.t+10+this.rng()*14
       }
-      if(!p.plan&&p.next<=this.t&&(this.duel?p.assist:p.id!==this.human||this.auto))this.act(p.id)
+      if(p.objective==null&&!p.plan&&p.next<=this.t&&(this.duel?p.assist:p.id!==this.human||this.auto))this.act(p.id)
     }
     if(this.live.length===1||this.remaining<=0||this.live.some(p=>p.lands>=this.map.goal)){
       this.over=true;this.winner=this.ranks[0].id;this.event('finish',{id:this.winner})
