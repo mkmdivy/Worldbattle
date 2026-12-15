@@ -341,6 +341,22 @@ export class Match{
       this.event('follow',{i:target,p:p.id,n:sent?n:0})
     }
   }
+  quickOrder(id,i,shown,defenders){
+    const p=this.players[id]
+    if(!p?.alive||this.over||!this.map.set.has(i)||this.own[i]===id||this.shield(i)||
+       this.incoming(i,id)||this.danger(id)||this.arm[i]!==defenders||!Number.isInteger(shown)||shown<=0)return 0
+    const half=id===this.human?this.half:!!p.split
+    const orders=this.sources(i,id).map(j=>[j,this.number(j,half)])
+    if(orders.reduce((sum,[,n])=>sum+n,0)<shown||this.odds(i,id,shown)<.65)return 0
+    let left=shown
+    for(const [j,n] of orders){
+      const size=Math.min(n,left)
+      if(size&&this.move(j,i,id,size))left-=size
+      if(!left)break
+    }
+    if(left<shown)p.next=this.t+4.4
+    return shown-left
+  }
   launch(i,id=this.human,src=-1){
     if(this.over||!this.players[id]?.alive||this.protectedFrom(i,id)||!this.map.set.has(i))return 0
     const from=src>=0?[src]:this.sources(i,id)

@@ -9,6 +9,7 @@ export function command(g,id,msg){
   if(!Number.isInteger(i))return 0
   if(op==='buy')return Number(g.upgrade(id,i))
   if(!g.map.set.has(i))return 0
+  if(op==='quick')return g.quickOrder(id,i,src,msg[3])
   if(op==='follow'&&Number.isInteger(src)&&g.map.set.has(src))return g.follow(i,id,src)
   if(op==='train')return g.recruit(id,i)
   if(op==='gather')return g.gather(i,id)

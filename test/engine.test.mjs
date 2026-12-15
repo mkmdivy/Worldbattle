@@ -450,3 +450,19 @@ test('Suggested attack matches the force sent, respects half and ignores shields
     assert.equal(g.recommend(),null)
   }
 })
+test('Quick attack cancels stale orders without spending troops, even on a remote seat',()=>{
+  const g=match({duel:true,slots:[0,1]})
+  g.human=1
+  const {i,n,def}=g.recommend()
+  g.human=0
+  const from=g.sources(i,1)[0]
+  g.arm[from]--
+  const snapshot=g.arm.slice()
+  assert.equal(command(g,1,['quick',i,n,def]),0)
+  assert.deepEqual(g.arm,snapshot)
+  g.arm[from]+=2
+  assert.equal(command(g,1,['quick',i,n,def+1]),0)
+  assert.equal(command(g,1,['quick',i,n,def]),n)
+  assert.equal(g.incoming(i,1),n)
+  assert.equal(command(g,1,['quick',i,n,def]),0)
+})
