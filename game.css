@@ -406,3 +406,16 @@ dialog.wide{width:min(720px,calc(100vw - 28px))}
 @media(max-height:490px) or (max-width:550px){
  #launch #tCont{position:static;transform:none;align-self:center;max-width:100%;margin:0}
 }
+#relicDock{position:absolute;top:calc(var(--safe-t) + 99px);left:50%;transform:translateX(-50%);display:flex;align-items:stretch;gap:6px;max-width:96vw}
+#relicDock #treasure{position:static;transform:none;width:max-content}
+#expedition{display:flex;gap:6px;align-items:center;padding:5px 10px;border:2px solid #fff4bb;border-radius:14px;color:#4f270e;font-size:16px;background:linear-gradient(#ffed93,#ffab30);box-shadow:0 4px #733720;white-space:nowrap}
+#expedition:disabled{opacity:1;background:#334967;color:#eee;border-color:#587499;box-shadow:0 4px #142641}
+#expedition .atlas-icon{width:30px}
+#match.placing #relicDock{display:none}
+@media(max-width:760px){
+ #relicDock{top:calc(var(--safe-t) + 164px)}
+ #relicDock #treasure b,#relicDock #treasure small{max-width:34vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #expedition{font-size:13px;padding:4px 6px}
+ #expedition .atlas-icon{width:22px}
+}
+@media(max-height:490px){#relicDock{top:calc(var(--safe-t) + 58px)}}

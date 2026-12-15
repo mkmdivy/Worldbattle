@@ -1,4 +1,4 @@
-import {nextRelic,tickRelic,active,boost,tickCampaign,spend,clearOrder} from './campaign.mjs?v=atlas2'
+import {nextRelic,tickRelic,active,boost,tickCampaign,spend,clearOrder} from './campaign.mjs?v=atlas3'
 // World Battle. All gameplay is independent of the scene and DOM.
 export const MODES = {
   europe:   ['유럽','Europe',8,[-12,60,25,71]],
@@ -129,6 +129,7 @@ export const HARD=99
 export const stackType=(world,i,count)=>world.cells[i].spec==='range'?1:world.cells[i].spec==='fort'?2:count>=18?3:0
 const pick=(arr,rng)=>arr[Math.floor(arr.length*rng())]
 export function marchRate(g,m){
+  if(m.expedition!=null)return .4
   const cells=g.world.cells
   const duration=Math.min(3,Math.max(.66,dist(cells[m.at],cells[m.path[0]])/17.32*.91))
   return (active(g.players[m.p],'boots',g.t)?1.65:1)*(m.rush?1.5:1)*(g.perk(g.players[m.p],'horse')?1.25:1)*(g.frenzy?1.3:1)/duration
@@ -281,6 +282,7 @@ export class Match{
     const p=this.players[id],def=this.players[this.own[i]]
     const atk=force*(1+p.level[1]*.135+boost(p))*(active(p,'banner',this.t)?1.4:1)*(this.perk(p,'charge')?(p.code==='SM'?1.35:1.12):1)
     let guard=(this.capital(i)?1.35:1)*(this.world.cells[i].spec==='fort'?1.23:1)
+    if(this.relic!=null&&this.capital(i))guard*=1.6
     if(def?.home===i&&def.guardUntil>this.t)guard*=1.8
     if(def)guard*=(1+def.level[2]*.135+boost(def))*(active(def,'wall',this.t)?1.4:1)*(this.perk(def,'guard')?(def.code==='VA'?1.4:1.15):1)
     return [atk,Math.max(1,this.arm[i])*guard]

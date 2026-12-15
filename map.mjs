@@ -1,4 +1,4 @@
-import {marchProgress,realms,stackType,dist} from './engine.mjs?v=atlas2'
+import {marchProgress,realms,stackType,dist} from './engine.mjs?v=atlas3'
 export const TEAM=['#3486f4','#f35952','#29bb74','#ffb82c']
 const EDGE=['#123d9c','#a32f3c','#107552','#b86015']
 const LIGHT=['#8bcbff','#ff9d79','#98eda4','#ffe16f']
@@ -498,7 +498,7 @@ export class BattleMap{
       const a=this.point(tiles[m.at]),b=this.point(tiles[m.path[0]])
       if(Math.max(a.x,b.x)<-80||Math.min(a.x,b.x)>this.w+80||Math.max(a.y,b.y)<-80||Math.min(a.y,b.y)>this.h+80)continue
       const k=marchProgress(g,m,now,remainder,this.positions)
-      const slot=g.players[m.p].slot,sea=dist(tiles[m.at],tiles[m.path[0]])>23
+      const slot=g.players[m.p].slot,sea=m.expedition!=null||dist(tiles[m.at],tiles[m.path[0]])>23
       const dest=m.path.at(-1),ours=m.p===g.human,hostile=g.human>=0&&g.own[dest]===g.human&&!ours
       c.save()
       if(!hostile&&!ours&&g.me?.alive)c.globalAlpha=.54
@@ -538,7 +538,10 @@ export class BattleMap{
         shadow(c,x,y+size*.25,size*.36,size*.09)
         const stride=this.motion?(now+j*73+m.uid*17)/(m.rush?59:78):0
         const lift=sea?Math.sin(stride*.25)*.033:Math.abs(Math.sin(stride*Math.PI/2))*.065
-        drawArt(c,sea?'towns':'run',sea?14:(slot%4)*4+Math.floor(stride)%4,x,y-size*(.19+lift),size*1.14,b.x<a.x)
+        if(m.expedition!=null&&ART.orders){
+          const w=ART.orders.width/3
+          c.drawImage(ART.orders,w,0,w,w,x-size/2,y-size*.82,size,size)
+        }else drawArt(c,sea?'towns':'run',sea?14:(slot%4)*4+Math.floor(stride)%4,x,y-size*(.19+lift),size*1.14,b.x<a.x)
         if(j===0)type(c,''+m.n,x,y+size*.35,clamp(size*.44,12,17),'#fff',EDGE[slot],4)
       }
       c.restore()

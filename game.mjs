@@ -1,8 +1,8 @@
-import {direct,clearOrder,powers,spend,priceOf,contract,supplyTargets} from './campaign.mjs?v=atlas2'
-import {initSound,playFx,duckVoice,preloadAudio,mix,stopVoice,voiceCue} from './audio.mjs?v=atlas2'
-import {partyRoom,linkRoom,command,duelFrame,receiveFrame} from './duel.mjs?v=atlas2'
-import {chainWindow,RUSH,MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs?v=atlas2'
-import {BattleMap,preload,TEAM} from './map.mjs?v=atlas2'
+import {expedition,direct,clearOrder,powers,spend,priceOf,contract,supplyTargets} from './campaign.mjs?v=atlas3'
+import {initSound,playFx,duckVoice,preloadAudio,mix,stopVoice,voiceCue} from './audio.mjs?v=atlas3'
+import {partyRoom,linkRoom,command,duelFrame,receiveFrame} from './duel.mjs?v=atlas3'
+import {chainWindow,RUSH,MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs?v=atlas3'
+import {BattleMap,preload,TEAM} from './map.mjs?v=atlas3'
 
 const $=id=>document.getElementById(id)
 const shapes={
@@ -72,7 +72,7 @@ function duelMenu(invite=''){
 }
 function connectRoom(code,host){
   disconnect()
-  const url=location.origin+location.pathname+'?v=atlas2#join='+code
+  const url=location.origin+location.pathname+'?v=atlas3#join='+code
   modal('wait',tx('친구 대전','Online duel'),ico(0),'<div class="duelPair">'+heroArt(0)+'<strong>VS</strong>'+heroArt(1)+'</div><p id="linkState" class="sub">'+tx('연결 중…','Connecting…')+'</p>'+
     (host?'<div id="invite" hidden><strong>'+code+'</strong><input readonly id="url" aria-label="Invite URL"><div class="joinRow"><button class="btn-blue" id="copyLink">'+tx('링크 복사','Copy link')+'</button><button class="gold" id="shareLink">'+tx('초대하기','Share')+'</button></div></div>':'')+
     '<p class="instruction">'+tx('연결이 끝날 때까지 이 창을 열어 두세요.','Keep this window open until the connection is ready.')+'</p>')
@@ -343,7 +343,7 @@ function rules(pausing=false){
     [ico(9),tx('어디에서 시작할까요?','A new origin every time'),tx('전장에 속한 육지의 면적에 비례해 출신국이 정해집니다. 세계전에는 다섯 슈퍼 국가를 뽑는 0.5% 특별 추첨도 있습니다. 깃발이 꽂힌 성이 수도입니다.','Your nation is drawn by land area in the region. World battles include a 0.5% rare draw for five special origins. The flag marks your capital.')],
     [ico(14),tx('왕관과 추천 공격','Crown and attack'),tx('금색 왕관이 내 수도입니다. 왕관 버튼으로 복귀하고 적이 접근할 때 누르면 2초간 방어력이 80% 오릅니다. 재사용은 14초 후입니다. 초록색 추천 공격은 왼쪽 내 병력과 오른쪽 수비 병력을 확인한 뒤 한 번 눌러 출정하세요. 단축키는 공격 Q, 방어 D입니다.','Tap the crown to return home. When enemies approach, tap it for +80% defense for 2s, with a 14s cooldown. The green button shows your attackers on the left and defenders on the right. Tap to march. Q attacks and D defends.')],
     [badge(3),tx('목적지만 누르세요','Tap a destination'),tx('아군 도시는 집결, 다른 도시는 진격입니다. 먼 곳도 여러 칸을 따라 이동하며 불리하면 지원을 기다립니다. 같은 목표를 다시 누르거나 ×로 해제합니다. 한 부대는 직접 드래그하세요.','Tap friendly land to rally. Tap other land to advance via intermediate towns, waiting for support when outmatched. Tap again or use × to cancel. Drag to move one stack.')],
-    [badge(5),tx('보물 쟁탈전','Relic rush'),tx('싱글 전장에서 보물은 45초마다 이동합니다. 누적 90초 보유하면 승리합니다. 6분이 지나면 살아 있는 진영 중 보유 시간이 가장 긴 쪽이 이깁니다.','In solo Relic rush the relic moves every 45s. Hold for 90s total or lead the survivors at 6 minutes.')],
+    [badge(5),tx('보물 쟁탈전','Relic rush'),tx('싱글 전장에서 보물은 45초마다 이동합니다. 이 모드에서 수도 방어력은 60% 더 높습니다. 35골드로 원정대 20명을 보물 도시로 보낼 수 있습니다. 누적 90초 보유하면 승리합니다. 6분이 지나면 살아 있는 진영 중 보유 시간이 가장 긴 쪽이 이깁니다.','In solo Relic rush the relic moves every 45s. Capitals gain 60% defense. Spend 35 gold to send 20 recruits directly to the relic. Hold for 90s total or lead the survivors at 6 minutes.')],
     [badge(4),tx('전술 상점','Tactics'),tx('임무 보상은 자동 지급됩니다. 전술은 대기시간 후 다시 쓸 수 있고 명성에는 계속 투자할 수 있습니다.','Mission rewards are automatic. Reuse tactics after cooldowns and reinvest in renown.')],
     [ico(0),tx('연속 점령과 돌파','Combo rush'),tx('직접 출정해 4.2초 안에 다른 칸을 점령하면 콤보가 이어집니다. 3·5·8콤보부터 제한 시간이 3.25초, 2.45초, 1.65초로 줄어듭니다. 2콤보부터 새 영토에 최대 3명이 합류합니다. 3·5·8콤보에서 골드 6·12·20개를 얻고 6초간 직접 출정하는 부대가 50% 빨라집니다. 자동 출정과 같은 칸 재점령은 콤보에 포함되지 않습니다.','Capture different tiles manually within 4.2 seconds to chain. At 3, 5 and 8 the window shrinks to 3.25, 2.45 and 1.65 seconds. Earn up to 3 extra troops per capture. At 3, 5 and 8, collect 6, 12 and 20 gold and launch 50% faster for 6 seconds. Auto moves and repeated tiles do not count.')],
     [ico(14),tx('올인할지, 절반을 남길지','Decide how many to send'),tx('전부를 선택해도 수비병 1명은 남습니다. 집결할 도시를 누르면 수도에는 8명을 남기고 지원합니다. 자동 모드에서는 유리한 국경을 스스로 공략합니다.','All keeps one defender home. Half splits the stack. Tap a friendly city to rally. The capital keeps eight troops when reinforcing. Auto advances when the odds look good.')],
@@ -428,7 +428,7 @@ function buyPower(key){
 function refreshStore(){
   const p=G.me
   if(!p?.alive){hide();return}
-  $('wallet').textContent=tx('골드 ','Gold ')+Math.floor(p.coins)+'  ·  +'+G.income(p).toFixed(1)+tx(' /초',' /s')+'  ·  '+tx('명성 ','Renown ')+(p.renown||0)
+  $('wallet').textContent=tx('골드 ','Gold ')+Math.floor(p.coins)+'  ·  +'+(G.income(p)+(G.own[G.relic]===p.id?.8:0)).toFixed(1)+tx(' /초',' /s')+'  ·  '+tx('명성 ','Renown ')+(p.renown||0)
   for(const v of powers){
     const b=$('buy_'+v.id),cd=Math.ceil((p.cool?.[v.id]||0)-G.t)
     b.disabled=!canBuy(p,v)
@@ -441,6 +441,12 @@ function campaignHUD(live){
   $('mission').hidden=!live
   $('routeBar').hidden=!ordered
   $('treasure').hidden=!relic
+  $('expedition').hidden=!relic||!live
+  if(relic&&live){
+    const sec=Math.ceil((p.expeditionAt||0)-G.t)
+    $('expedition').disabled=sec>0||p.coins<35
+    set('expedition',badge(1)+tx('원정대 20명','Expedition ×20')+' · '+(sec>0?sec+tx('초','s'):'35 G'))
+  }
   $('match').classList.toggle('hasRelic',relic)
   if(relic){
     const i=G.relic,owner=G.players[G.own[i]]
@@ -453,8 +459,8 @@ function campaignHUD(live){
   set('mission',badge(6)+'<span><b>'+job.label[pref.lang]+' '+job.value+'/'+job.goal+'</b><small>+'+job.reward+' G'+(buffs?' · '+buffs:'')+'</small></span>')
   if(!ordered)return
   const i=p.objective,path=p.waypoints||[],base=path[0],next=path[1]
-  const n=G.incoming(p.rally?i:next,p.id)
-  const desc=p.rally?tx('집결 중','Rallying'):G.shield(next)?tx('수도 보호 해제 대기','Waiting for shield'):n?tx('진격 중','Marching'):tx('지원 대기','Regrouping')
+  const n=G.incoming(p.rally||G.marches.some(m=>m.p===p.id&&m.expedition===i)?i:next,p.id)
+  const desc=G.marches.some(m=>m.p===p.id&&m.expedition===i)?tx('원정대 이동 중','Expedition'):p.rally?tx('집결 중','Rallying'):G.shield(next)?tx('수도 보호 해제 대기','Waiting for shield'):n?tx('진격 중','Marching'):tx('지원 대기','Regrouping')
   const note=n?' +'+n:base!=null?' · '+G.arm[base]+(next!=null?' vs '+G.arm[next]:''):''
   set('routeFocus',badge(p.rally?3:7)+'<span><b>'+esc(W.cells[i].name[pref.lang])+(p.rally?'':' · '+Math.max(0,path.length-1)+tx('칸',' tiles'))+'</b><small>'+desc+note+'</small></span>')
 }
@@ -510,7 +516,7 @@ function newRound({duel=null,saved=null,spawn=null,bonus=null,watch=pref.watch}=
     $('welcome').innerHTML=heroArt(p.hero)+'<div><b>'+(c.rare?'★ ':'')+esc(c.name[pref.lang])+' · '+esc(W.cells[p.home].name[pref.lang])+'</b><small>'+esc(line)+' &nbsp; '+tx('내 수도','My capital')+'</small></div>'
     $('welcome').hidden=!!saved;welcomeEnd=performance.now()+3900
     if(!saved){voiceAt=-1e9;speak(c.code,false,G.royale?'royale':'intro')}
-    if(!saved)hint(G.relic!=null?tx('보물 도시를 총 90초 지키세요','Hold relic cities for 90s total'):tx('목적지만 누르세요 · 아군은 집결, 적은 진격','Tap a destination · Rally at home or advance abroad'),4800)
+    if(!saved)hint(G.relic!=null?tx('원정대를 보내 보물 도시를 총 90초 지키세요','Send an expedition and hold the relic for 90s total'):tx('목적지만 누르세요 · 아군은 집결, 적은 진격','Tap a destination · Rally at home or advance abroad'),4800)
   }
   readyAt=performance.now()+(saved?0:1700);lastTime=performance.now();hud(true);save()
 }
@@ -809,6 +815,12 @@ function setup(){
   bind('routeFocus',()=>focusCity(G.me?.waypoints?.[1]??G.me?.objective))
   bind('routeCancel',cancelObjective)
   bind('treasure',()=>{focusCity(G.relic);if(G.me?.alive&&G.me.objective!==G.relic)order(G.relic)})
+  bind('expedition',()=>{
+    if(!expedition(G,G.human)){message(tx('원정대가 도착할 곳이 없습니다','No landing site available'));return}
+    focusCity(G.relic);effect('send',G.relic)
+    message(tx('원정대 20명 출발 · 보물 도시로 직행','20 recruits en route to the relic'),1600)
+    hud();save()
+  })
   bind('mission',upgrades)
   label('routeCancel',tx('지시 해제','Cancel order'))
   bind('menuB',()=>showSettings(true));bind('zHome',()=>map.home());bind('zFit',()=>map.fit())

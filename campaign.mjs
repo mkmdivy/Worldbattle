@@ -67,9 +67,10 @@ export function clearOrder(p){
 export function direct(g,id,target){
   const p=g.players[id]
   if(!p?.alive||g.over||!Number.isInteger(target)||!g.map.set.has(target))return false
-  if(!routeTo(g,id,target).length)return false
+  const path=routeTo(g,id,target)
+  if(!path.length)return false
   delete p.plan
-  p.objective=target;p.rally=g.own[target]===id;p.checkAt=g.t;p.next=g.t+3
+  p.waypoints=path;p.objective=target;p.rally=g.own[target]===id;p.checkAt=g.t;p.next=g.t+3
   advanceOrder(g,p)
   return true
 }
@@ -81,6 +82,7 @@ export function advanceOrder(g,p){
   const path=p.waypoints=routeTo(g,id,target)
   if(!path.length){clearOrder(p);return}
   const [base,next]=path
+  if(g.marches.some(m=>m.p===id&&m.expedition===target))return
   if(p.rally){
     if(!g.incoming(base,id))reinforce(g,p,base)
     p.checkAt=g.t+2.4;return
@@ -121,6 +123,7 @@ export function nextRelic(g){
   const pool=g.map.ids.filter(i=>i!==g.relic&&!g.capital(i)&&g.map.nb[i].length>=3)
   const open=pool.filter(i=>g.own[i]===-1)
   const choices=open.length?open:pool
+  for(const p of g.players)if(g.relic!=null&&p.objective===g.relic)clearOrder(p)
   g.relic=choices[Math.floor(g.rng()*choices.length)]??g.map.ids[0]
   g.shift=g.t+45
   g.event('relic',{i:g.relic})
@@ -134,7 +137,20 @@ export function tickRelic(g,dt){
   }
   for(const bot of g.live)if(bot.bot&&bot.objective!==g.relic&&bot.home!==g.relic&&(!bot.targetAt||bot.targetAt<=g.t)){
     bot.targetAt=g.t+6
-    if(routeTo(g,bot.id,g.relic).length<=5)direct(g,bot.id,g.relic)
+    if(g.own[g.relic]!==bot.id&&routeTo(g,bot.id,g.relic).length<=4)direct(g,bot.id,g.relic)
     else clearOrder(bot)
   }
+}
+
+// A hired expedition contests the relic directly using normal combat rules.
+export function expedition(g,id){
+  const p=g.players[id]
+  if(!p?.alive||g.over||g.relic==null||p.coins<35||p.expeditionAt>g.t)return false
+  const i=g.relic
+  if(g.capital(i)||(g.own[i]===id&&g.arm[i]+g.incoming(i,id)>79))return false
+  p.coins-=35;p.purchases=(p.purchases||0)+1;p.expeditionAt=g.t+32
+  const m={uid:g.nextID++,at:p.home,path:[i],p:id,n:20,k:0,kind:0,auto:true,expedition:g.relic}
+  g.marches.push(m);g.event('depart',{m})
+  direct(g,id,g.relic)
+  return true
 }
