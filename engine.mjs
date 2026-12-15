@@ -238,10 +238,44 @@ export class Match{
     for(const i of q)if(this.own[i]===id)for(const j of this.map.nb[i])if(!prev.has(j)){prev.set(j,i);q.push(j)}
     prev.delete(src);return prev
   }
+  danger(id=this.human){
+    const p=this.players[id]
+    if(!p?.alive||this.over)return 0
+    return this.marches.reduce((n,m)=>m.p!==id&&m.path.at(-1)===p.home?n+m.n:n,0)
+  }
+  guard(id=this.human){
+    const p=this.players[id]
+    if(!this.danger(id)||this.shield(p.home)||p.guardReady>this.t)return 0
+    p.guardUntil=this.t+2;p.guardReady=this.t+14
+    return 1
+  }
+  // Prefer profitable frontiers, keeping the previous target stable while still viable.
+  recommend(previous=-1){
+    const p=this.me
+    if(!p?.alive||this.over||this.selected>=0||this.danger())return null
+    const front=new Set()
+    for(const i of this.map.ids)if(this.own[i]===p.id){
+      for(const j of this.map.nb[i])if(this.own[j]!==p.id)front.add(j)
+    }
+    let best=null,high=-1
+    for(const i of front){
+      if(this.shield(i)||this.incoming(i,p.id)||p.plan?.target===i)continue
+      const sources=this.sources(i,p.id)
+      if(!this.shield(p.home)&&sources.includes(p.home)&&!this.half&&this.map.nb[p.home].some(j=>this.own[j]>=0&&this.own[j]!==p.id))continue
+      const n=sources.reduce((sum,j)=>sum+this.number(j),0)
+      const odds=this.odds(i,p.id,n)
+      if(odds<.65)continue
+      const tile=this.world.cells[i]
+      const score=odds+(this.capital(i)?2:tile.spec==='mine'?.24:tile.spec==='range'?.18:.04)+(i===previous?.36:0)+(p.chain&&!p.route?.includes(i)?.5:0)
+      if(score>high){high=score;best={i,n,def:this.arm[i]}}
+    }
+    return best
+  }
   strength(i,id,force){
     const p=this.players[id],def=this.players[this.own[i]]
     const atk=force*(1+p.level[1]*.135)*(this.perk(p,'charge')?(p.code==='SM'?1.35:1.12):1)
     let guard=(this.capital(i)?1.35:1)*(this.world.cells[i].spec==='fort'?1.23:1)
+    if(def?.home===i&&def.guardUntil>this.t)guard*=1.8
     if(def)guard*=(1+def.level[2]*.135)*(this.perk(def,'guard')?(def.code==='VA'?1.4:1.15):1)
     return [atk,Math.max(1,this.arm[i])*guard]
   }

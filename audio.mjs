@@ -1,10 +1,10 @@
 // Recorded CC0 sounds from Kenney. See CREDITS.md for performers and licensing.
-import {cues} from './cues.mjs'
+import {cues} from './cues.mjs?v=crown1'
 let ctx,read,fx,voice,clip,loading,current,duckUntil=0
 const recent=new Map(),index=new Map()
 let bytes
 export function preloadAudio(){
-  if(!bytes)bytes=fetch('art/foley.mp3').then(r=>{if(!r.ok)throw Error('audio');return r.arrayBuffer()}).catch(()=>{bytes=null;return null})
+  if(!bytes)bytes=fetch('art/battle.mp3').then(r=>{if(!r.ok)throw Error('audio');return r.arrayBuffer()}).catch(()=>{bytes=null;return null})
   return bytes
 }
 export function initSound(settings){
@@ -37,6 +37,7 @@ export function mix(){
   voice.gain.setTargetAtTime(p.sound&&p.speech?p.voiceLevel/100:0,t,.025)
 }
 export function stopVoice(){
+  serial++
   if(current){current.stop();current=null}
   duckUntil=0;mix()
 }
@@ -59,6 +60,11 @@ function sample(name,gain,delay=0,pan=0,spoken=false){
   return source
 }
 const lines={intro:['ready'],attack:['go','war_go_go_go'],capture:['war_target_engaged'],alarm:['war_look_out'],rush:['hurry_up'],win:['you_win'],lose:['you_lose'],power:['power_up'],level:['level_up']}
+const announcer={
+  intro:['prepare_yourself','begin'],royale:['survival_mode','prepare_yourself'],
+  attack:['fight'],power:['combo'],rush:['sudden_death','final_round'],
+  win:['winner','you_win'],lose:['game_over']
+}
 let serial=0
 export async function voiceCue(cue,hero,force=false){
   if(!ctx)return false
@@ -68,7 +74,10 @@ export async function voiceCue(cue,hero,force=false){
   if(current&&!force)return false
   stopVoice()
   const actor=[1,5,9,15,17,21,23,25,27,30].includes(hero)?'Female':'Male'
-  const key=actor+'_'+choose(cue,lines[cue]||lines.intro)
+  const arena=read().voiceMode==='arena'
+  const key=arena&&cue==='alarm'?'arena_'+actor:
+    arena&&announcer[cue]?'arena_'+choose('arena_'+cue,announcer[cue]):
+    actor+'_'+choose(cue,lines[cue]||lines.intro)
   duckUntil=ctx.currentTime+cues[key][1]+.1;mix()
   const src=current=sample(key,.82,.055,0,true)
   src.onended=()=>{if(current===src){current=null;duckUntil=0;mix()}}
