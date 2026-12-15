@@ -355,13 +355,13 @@ test('Between 80ms simulation steps marches advance smoothly and remote jitter c
 })
 test('Recorded bank has non-overlapping speech and foley cues',async()=>{
   const {cues}=await import(new URL('cues.mjs',root))
-  assert.equal(Object.keys(cues).length,41)
+  assert.equal(Object.keys(cues).length,53)
   let end=0
   for(const [offset,len] of Object.values(cues)){
     assert.ok(offset>end&&len>0)
     end=offset+len
   }
-  assert.ok(end<29.57)
+  assert.ok(end<43.55)
 })
 test('Party compacts waiting seats, locks the roster, and reports the correct departed seat',async()=>{
   const {partyRoom}=await import(new URL('duel.mjs',root))
@@ -421,4 +421,32 @@ test('World renderer reuses a stable board and draws all faction sprites inside 
     map.cam={...w.cells[g.me.home],s:6}
     map.draw(48)
   }finally{delete globalThis.Path2D;delete globalThis.document}
+})
+test('Capital guard is scoped to an incoming enemy, expires, and cannot be spammed',()=>{
+  const g=match({duel:true,slots:[0,1]}),home=g.players[1].home
+  g.t=70
+  assert.equal(command(g,1,['guard']),0)
+  const base=g.strength(home,0,8)[1]
+  g.marches.push({uid:50,p:0,n:15,at:g.me.home,path:[home],k:.4})
+  assert.equal(g.danger(1),15)
+  assert.equal(command(g,0,['guard']),0)
+  assert.equal(command(g,1,['guard']),1)
+  near(g.strength(home,0,8)[1],base*1.8)
+  g.t=72
+  near(g.strength(home,0,8)[1],base)
+  assert.equal(command(g,1,['guard']),0)
+  g.t=84
+  assert.equal(command(g,1,['guard']),1)
+})
+test('Suggested attack matches the force sent, respects half and ignores shields',()=>{
+  for(const half of [false,true]){
+    const g=match({slots:royaleSlots})
+    g.half=half
+    const a=g.recommend()
+    assert.ok(a&&!g.shield(a.i))
+    assert.equal(g.launch(a.i),a.n)
+    assert.notEqual(g.recommend()?.i,a.i)
+    g.selected=g.me.home
+    assert.equal(g.recommend(),null)
+  }
 })

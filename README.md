@@ -41,3 +41,9 @@ While a manually ordered squad is moving, tap a teal dotted tile to queue one mo
 The world map offers Classic, 12 and 24 factions. In royale, the last surviving capital wins. If several remain after 15 minutes, land holdings decide the winner. The top bar shows surviving factions. Tap the leading players to see all standings.
 
 Choose Play online → World royale to invite 1 to 23 friends by a single link. Wait for the online count, then start. The host fills all vacant seats with bots. An invited player who disconnects during play hands their seat to a bot. Joining after launch, host migration, public matchmaking and relay fallback are unavailable in royale. Connections are direct WebRTC via PeerJS. Share the link only with friends you trust. Practical player capacity depends on host upload bandwidth, device and network reachability. Start a new room for another round. The separate 1v1 mode retains its relay and rematch options.
+
+## Capital commands
+
+The gold crown tracks home, including on the minimap. Tap the crown panel to recenter. As an enemy approaches the capital, tap the panel or press D to gain 80% extra capital defense for 2 seconds. It recharges in 14 game seconds. Tap the green recommendation or press Q to dispatch the displayed attacking force against the listed defenders. Recommendations respect half orders. Select a friendly tile to take manual control. Red targeting rings mark incoming attacks on your territory, green rings mark outgoing attacks.
+
+Battle voices now default to the CC0 Fighter announcer. Choose Cast or Local in settings for the commander recordings or installed device voices.

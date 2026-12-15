@@ -278,3 +278,47 @@ dialog.wide{width:min(720px,calc(100vw - 28px))}
 @media(orientation:landscape) and (max-height:650px){#combo{top:calc(var(--safe-t) + 49px);padding:4px 10px;gap:7px}#chainNo{font-size:31px}#chainPerk{display:none}.chainDetails{width:107px}#chainTitle{font-size:14px}#chainTime{font-size:12px}#match:has(#combo:not([hidden])) #status{top:calc(var(--safe-t) + 100px)}}
 #party,#launchParty{width:100%;margin:12px 0 2px;font-size:21px;min-height:51px}
 #party+#host{margin-top:8px;font-size:18px;min-height:43px}
+/* The crown always has the same hit area, including during an incoming attack. */
+#stronghold,#strike{position:absolute;display:flex;align-items:center;gap:10px;text-align:left;border-radius:16px;padding:7px 14px 7px 10px;box-shadow:0 4px 0 #071b36b5,inset 0 2px #ffffff38,0 6px 12px #0f24463d;border:2px solid #ffdc72;background:linear-gradient(#2c517c,#122c4d);min-height:54px}
+#stronghold span,#strike span{display:flex;flex-direction:column;gap:2px;line-height:1.04}
+#stronghold b,#strike b{font-size:18px;max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#stronghold small,#strike small{font-size:14px;color:#ffe89e}
+#stronghold{left:var(--safe-x);bottom:calc(var(--safe-b) + 99px);min-width:163px}
+#stronghold svg{width:29px;height:29px;color:#ffd354;filter:drop-shadow(0 2px #83421c)}
+#stronghold.danger{background:linear-gradient(#db4935,#8c1932);border-color:#ffb390}
+#stronghold.protected{background:linear-gradient(#357bbb,#135983);border-color:#a9faff}
+#strike{left:50%;transform:translateX(-50%);bottom:calc(var(--safe-b) + 98px);background:linear-gradient(#18845f,#08504d);border-color:#afff9f;min-width:222px;justify-content:center}
+#strike .art{width:35px}
+#strike strong{margin-left:auto;border-radius:10px;background:#0827379e;padding:7px 10px;color:#d9ffac;font-size:19px}
+#strike i{font-size:13px;font-style:normal;color:#e3f7ff}
+#strike small{color:#c6ffad}
+#strike:not([hidden])~#prompt:not(:empty){bottom:calc(var(--safe-b) + 161px)}
+#strike:not([hidden])~#prompt:empty{display:none}
+#match.placing #strike,#match.placing #stronghold{display:none}
+#zHome{color:#ffe27d}
+@media(max-width:930px){
+ #stronghold,#strike{min-width:0;padding:6px 9px;min-height:47px;gap:6px;border-radius:13px}
+ #stronghold b,#strike b{font-size:16px;max-width:108px}
+ #stronghold small,#strike small{font-size:12px}
+ #stronghold{bottom:calc(var(--safe-b) + 171px)}
+ #strike{bottom:calc(var(--safe-b) + 94px)}
+ #strike strong{font-size:16px;padding:7px}
+ #strike .art{width:28px}
+}
+@media(max-width:760px) and (min-height:491px){
+ #stronghold{top:calc(var(--safe-t) + 114px);bottom:auto}
+ #stronghold svg{width:22px;height:22px}
+ #strike{bottom:calc(var(--safe-b) + 170px);max-width:calc(100vw - 106px)}
+ #strike:not([hidden])~#prompt:not(:empty){bottom:calc(var(--safe-b) + 228px);font-size:13px}
+ #match:not(.placing) #combo{top:calc(var(--safe-t) + 166px);left:var(--safe-x);transform:none}
+ #match #welcome,#match #status{top:calc(var(--safe-t) + 169px)}
+ #match:has(#combo:not([hidden])) #status{top:calc(var(--safe-t) + 235px)}
+}
+@media(max-height:490px){
+ #stronghold{top:calc(var(--safe-t) + 57px);bottom:auto}
+ #stronghold,#strike{padding:3px 8px;gap:5px;min-height:40px}
+ #stronghold svg,#strike .art{width:21px;height:21px}
+ #strike{bottom:calc(var(--safe-b) + 73px)}
+ #strike:not([hidden])~#prompt{display:none}
+ #match #combo{top:calc(var(--safe-t) + 107px)}
+}

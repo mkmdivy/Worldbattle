@@ -3,6 +3,7 @@ export function command(g,id,msg){
   const p=g.players[id]
   if(!g.duel||g.over||!p?.alive||!Array.isArray(msg))return 0
   const [op,i,src]=msg
+  if(op==='guard')return g.guard(id)
   if(op==='auto'&&typeof i==='boolean'){p.assist=i;p.next=g.t+.45;return 1}
   if(op==='half'&&typeof i==='boolean'){p.split=i;return 1}
   if(!Number.isInteger(i))return 0
