@@ -27,6 +27,10 @@ const label=(id,txt)=>{const a=$(id);a.setAttribute('aria-label',txt);a.title=tx
 const set=(key,html)=>{const e=$(key);if(e._html!==html){e.innerHTML=html;e._html=html}}
 const onMany=(attr,fun)=>document.querySelectorAll('#modal [data-'+attr+']').forEach(el=>el.onclick=()=>fun(el.dataset[attr],el))
 const pref={lang:0,region:'world',royal:24,slots:[0,1,2,3],difficulty:'normal',watch:false,haptic:true,fxLevel:70,voiceLevel:75,sound:true,speech:true,voiceMode:"arena",motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,labels:true,speed:1,...read('pref',{})}
+if(!pref.announcerVersion){
+  if(pref.voiceMode==='cast')pref.voiceMode='arena'
+  pref.announcerVersion=1
+}
 if(!(pref.region in MODES))pref.region='world'
 const tx=(ko,en)=>pref.lang?en:ko
 const names=()=>[tx('쉬움','Easy'),tx('보통','Normal'),tx('어려움','Hard')]
@@ -217,6 +221,7 @@ function speak(code,manual=false,cue='intro'){
   }
   const priority=['alarm','win','lose','rush','preview'].includes(cue)
   if(!manual&&!priority&&performance.now()-voiceAt<(cue==='power'?1800:10500))return
+  if(!manual&&cue==='attack'&&pref.voiceMode==='arena'&&G?.me?.took>1)return
   if(cue==='preview')cue='intro'
   if(cue==='royale'&&pref.voiceMode!=='arena')cue='intro'
   if(!manual&&pref.voiceMode!=='local'){
@@ -499,9 +504,15 @@ function onEvent(e){
       if(e.gold||[3,5,8].includes(e.chain))speak(G.me.code,false,'power')
       if(e.oldCap||G.me.took===1&&!e.chain)message(W.cells[e.i].name[pref.lang]+tx(' 점령!',' captured!'))
     }
-    if(e.foe===me&&me>=0){effect('hit');if(e.oldCap)message(tx('수도 함락! 다음 전투를 기다리며 관전할 수 있습니다.','Your capital fell. Watch or queue for the next round.'),4900)}
-    if(e.oldCap&&e.foe!==me)message(G.royale?W.cells[G.players[e.foe].capital].name[pref.lang]+tx(' 탈락 · 생존 ',' out · Alive ')+G.live.length:W.cards[G.players[e.foe].code].name[pref.lang]+tx('의 수도가 함락됐습니다.',' lost its capital!'))
+    if(e.foe===me&&me>=0){
+      effect('hit',e.i)
+      if(e.oldCap)message(tx('수도 함락! 남은 전투를 관전할 수 있습니다.','Capital lost! Spectate the remaining battle.'),4900)
+      else message(W.cells[e.i].name[pref.lang]+tx(' 함락 · ',' lost · ')+W.cards[G.players[e.p].code].name[pref.lang],1550)
+    }
+    if(e.oldCap&&e.foe!==me&&e.p!==me&&(!G.me?.alive||G.live.length<=5))message(G.royale?W.cells[G.players[e.foe].capital].name[pref.lang]+tx(' 탈락 · 생존 ',' out · Alive ')+G.live.length:W.cards[G.players[e.foe].code].name[pref.lang]+tx('의 수도가 함락됐습니다.',' lost its capital!'))
     if(e.foe===me&&(e.oldCap||e.i===G.selected))G.selected=-1
+  }else if(e.type==='repel'&&e.foe===me&&me>=0&&e.i===G.me.home){
+    effect('block',e.i);message(tx('수도 방어 성공!','Capital defended!'),1800)
   }else if(e.type==='repel'&&e.p===me){feedback(e);effect('block',e.i);if(G.t-G.lastCapture>2)message(tx('공격이 막혔습니다. 병력을 모아 보세요.','Attack held off. Rally more troops.'),1750)}
   else if(e.type==='continent'&&e.owner===me)message(W.continents[e.c].name[pref.lang?0:1]+tx(' 장악! 이 지역 생산 두 배',' secured! Local growth doubled'))
   else if(e.type==='frenzy'){if(G.me)speak(G.me.code,false,'rush');message(tx('최종 격돌! 생산과 행군이 빨라집니다.','Final rush! Faster recruitment and marches.'),4100)}
@@ -589,7 +600,7 @@ function train(){
   if(count<=0){message(tx('이 칸은 병력이 가득 찼습니다.','This stack is full.'));return}
   effect('level');message(W.cells[i].name[pref.lang]+tx(' · 병력 +',' · Troops +')+count);map.fx({i,type:'recruit',count});hud(true);save()
 }
-let alarmAt=-Infinity,lastThreat=0
+let alarmAt=-Infinity,lastThreat=0,pressedTarget=-1,strikeAt=-Infinity
 const crownIcon='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 5l5 4 5-7 5 7 5-4-3 13H5zm3 15h14v2H5z"/></svg>'
 function ordersHUD(){
   const p=G.me,home=$('stronghold'),strike=$('strike')
@@ -623,10 +634,11 @@ function defend(){
   if(G.danger()&&!(G.me.guardReady>G.t)&&!remote('guard')&&G.guard())guardFeedback()
   hud()
 }
-function strikeNow(){
+function strikeNow(expected=map.suggest){
   if(!G?.me?.alive||paused||popup||$('strike').hidden)return
   const i=map.suggest
-  if(i<0||G.recommend(i)?.i!==i){hud();return}
+  if(i<0||expected!==i||performance.now()-strikeAt<260||G.recommend(i)?.i!==i){hud();return}
+  strikeAt=performance.now()
   const t=W.cells[i],pos=map.point(t)
   if(pos.x<50||pos.x>map.w-50||pos.y<110||pos.y>map.h-170||map.cam.s<3){
     map.fitted=false;map.look(t.x,t.y,Math.min(map.maxS,Math.max(map.cam.s,Math.min(6,map.w/75))))
@@ -703,7 +715,8 @@ function setup(){
   window.speechSynthesis?.getVoices()
   bind('duel',()=>duelMenu())
   bind('tPlay',play);bind('tCont',()=>newRound({saved:resume}));bind('arena',arena);bind('tRules',()=>rules());bind('tSettings',()=>showSettings());bind('tCodex',codex);bind('tHistory',records);bind('tSound',soundToggle)
-  bind('strike',strikeNow);bind('stronghold',defend)
+  $('strike').onpointerdown=()=>{pressedTarget=map.suggest}
+  bind('strike',e=>strikeNow(e.detail?pressedTarget:map.suggest));bind('stronghold',defend)
   bind('menuB',()=>showSettings(true));bind('zHome',()=>map.home());bind('zFit',()=>map.fit())
   bind('zIn',()=>map.zoom(1.35));bind('zOut',()=>map.zoom(1/1.35))
   bind('speed',()=>{pref.speed=pref.speed===1?2:pref.speed===2?4:1;hud();savePref()})

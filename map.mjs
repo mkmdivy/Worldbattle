@@ -153,6 +153,10 @@ export class BattleMap{
   invert(x,y){const a=this.area();return {x:this.cam.x+(x-a.cx)/this.cam.s,y:this.cam.y+(y-a.cy)/this.cam.s}}
   hit(x,y){
     if(!this.g)return -1
+    if(!this.placing&&this.g.me?.alive){
+      const home=this.g.me.home,q=this.point(this.world.cells[home]),r=this.cam.s*10
+      if(Math.abs(x-q.x)<(r<29?12:42)&&Math.abs(y-q.y+r*.79)<13)return home
+    }
     let p=this.invert(x,y),best=-1,min=Infinity
     for(const i of this.g.map.ids){const t=this.world.cells[i],dx=Math.abs(t.x-p.x),dy=Math.abs(t.y-p.y)
       if(dx<8.7&&dy+dx/Math.sqrt(3)<10.02&&dx*dx+dy*dy<min){min=dx*dx+dy*dy;best=i}
@@ -375,7 +379,7 @@ export class BattleMap{
       const yy=y-R*.79
       if(R<29){crown(c,x,yy,23,accent);continue}
       const label=hot?['피격 위험','DANGER'][this.lang]:['내 수도','HOME'][this.lang]
-      const w=this.lang&&hot?99:84
+      const w=hot?100:84
       c.fillStyle=hot?'#972736':'#112748';c.strokeStyle=accent;c.lineWidth=2.3
       c.beginPath();c.roundRect(x-w/2,yy-13,w,26,10);c.fill();c.stroke()
       crown(c,x-w/2+15,yy,18,hot?'#fff5ce':accent)
