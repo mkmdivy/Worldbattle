@@ -1,22 +1,26 @@
+import {spend,direct,clearOrder} from './campaign.mjs?v=atlas2'
 // The host owns the clock and both armies. Guests send intentions, never game state.
 export function command(g,id,msg){
   const p=g.players[id]
   if(!g.duel||g.over||!p?.alive||!Array.isArray(msg))return 0
   const [op,i,src]=msg
+  if(op==='direct')return Number(direct(g,id,i))
+  if(op==='cancel'){clearOrder(p);delete p.plan;p.next=g.t+3;return 1}
+  if(op==='power')return Number(spend(g,id,i))
   if(op==='guard')return g.guard(id)
   if(op==='auto'&&typeof i==='boolean'){p.assist=i;p.next=g.t+.45;return 1}
   if(op==='half'&&typeof i==='boolean'){p.split=i;return 1}
   if(!Number.isInteger(i))return 0
   if(op==='buy')return Number(g.upgrade(id,i))
   if(!g.map.set.has(i))return 0
-  if(op==='quick')return g.quickOrder(id,i,src,msg[3])
+  if(op==='quick'){const n=g.quickOrder(id,i,src,msg[3]);if(n)clearOrder(p);return n}
   if(op==='follow'&&Number.isInteger(src)&&g.map.set.has(src))return g.follow(i,id,src)
   if(op==='train')return g.recruit(id,i)
   if(op==='gather')return g.gather(i,id)
   if(op==='hold'&&g.own[i]===id){p.next=g.t+5;return 1}
   if(op==='go'&&(src===-1||Number.isInteger(src)&&g.own[src]===id)){
     const old=g.half
-    try{g.half=!!p.split;return g.launch(i,id,src)}finally{g.half=old}
+    try{g.half=!!p.split;const n=g.launch(i,id,src);if(n)clearOrder(p);return n}finally{g.half=old}
   }
   return 0
 }
@@ -28,7 +32,7 @@ export function receiveFrame(g,f,seat=1){
   const valid=id=>Number.isInteger(id)&&id>=0&&id<g.players.length
   if(!valid(seat)||!seat)return false
   if(f.region!==g.region||f.t<g.t||f.t>g.limit||!Number.isFinite(f.t)||!Array.isArray(f.players)||f.players.length!==g.players.length||
-    !f.players.every((p,i)=>p.id===i&&p.slot===i&&(!p.plan||g.map.nb[p.plan.source]?.includes(p.plan.target))&&Number.isInteger(p.lands)&&Number.isInteger(p.took)&&Number.isInteger(p.hero)&&(!p.route||Array.isArray(p.route))&&(!p.chain||Number.isInteger(p.chain)&&Number.isFinite(p.last))&&(!p.rushUntil||Number.isFinite(p.rushUntil))&&g.world.cards[p.code]?.hero===p.hero&&g.map.set.has(p.capital)&&(!p.alive||g.map.set.has(p.home))&&p.level?.length===3&&p.level.every(v=>Number.isInteger(v)&&v>=0&&v<=4)&&Number.isFinite(p.coins))||
+    !f.players.every((p,i)=>p.id===i&&p.slot===i&&(p.objective==null||g.map.set.has(p.objective))&&(!p.waypoints||Array.isArray(p.waypoints)&&p.waypoints.length<=g.map.ids.length&&p.waypoints.every(j=>g.map.set.has(j)))&&(!p.plan||g.map.nb[p.plan.source]?.includes(p.plan.target))&&Number.isInteger(p.lands)&&Number.isInteger(p.took)&&Number.isInteger(p.hero)&&(!p.route||Array.isArray(p.route))&&(!p.chain||Number.isInteger(p.chain)&&Number.isFinite(p.last))&&(!p.rushUntil||Number.isFinite(p.rushUntil))&&g.world.cards[p.code]?.hero===p.hero&&g.map.set.has(p.capital)&&(!p.alive||g.map.set.has(p.home))&&p.level?.length===3&&p.level.every(v=>Number.isInteger(v)&&v>=0&&v<=4)&&Number.isFinite(p.coins))||
     f.own?.length!==g.own.length||f.arm?.length!==g.arm.length||!g.map.ids.every(i=>(f.own[i]===-1||valid(f.own[i]))&&Number.isInteger(f.arm[i])&&f.arm[i]>0&&f.arm[i]<=99)||
     !Array.isArray(f.marches)||!f.marches.every(m=>valid(m.p)&&g.map.set.has(m.at)&&m.path?.length&&m.path.every(i=>g.map.set.has(i))&&Number.isInteger(m.n)&&Number.isFinite(m.k))||
     (f.over&&!valid(f.winner)))return false

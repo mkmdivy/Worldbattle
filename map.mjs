@@ -1,4 +1,4 @@
-import {marchProgress,realms,stackType,dist} from './engine.mjs?v=crown2'
+import {marchProgress,realms,stackType,dist} from './engine.mjs?v=atlas2'
 export const TEAM=['#3486f4','#f35952','#29bb74','#ffb82c']
 const EDGE=['#123d9c','#a32f3c','#107552','#b86015']
 const LIGHT=['#8bcbff','#ff9d79','#98eda4','#ffe16f']
@@ -11,7 +11,7 @@ const shade=['#aad463','#e1b06a','#e5f3fc','#85c974']
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
 export const ART={}
 export async function preload(){
-  const sheets=['kingdoms','captains','legends','units','icons','ground','sea','impact','towns','run']
+  const sheets=['kingdoms','captains','legends','units','icons','ground','sea','impact','towns','run','orders']
   await Promise.all(sheets.map(async key=>{const img=new Image();img.src='art/'+key+'.webp';await img.decode();ART[key]=img}))
 }
 const poly=(r,cut=.077)=>{
@@ -106,6 +106,8 @@ export class BattleMap{
       const t=this.world.cells[g.me.home]
       crown(c,x+t.x*s,y+t.y*s,30,this.threat?'#ff785f':'#ffdf50')
     }
+    if(g.relic!=null){const t=this.world.cells[g.relic]
+      c.fillStyle='#ffd555';c.strokeStyle='#361a16';c.lineWidth=3;c.beginPath();c.arc(x+t.x*s,y+t.y*s,9,0,Math.PI*2);c.fill();c.stroke()}
     const area=this.area(),bw=Math.min(w-6,area.w*s/this.cam.s),bh=Math.min(h-6,area.h*s/this.cam.s)
     c.strokeStyle='#fff7d9';c.lineWidth=3.5
     c.strokeRect(clamp(x+this.cam.x*s-bw/2,3,w-bw-3),clamp(y+this.cam.y*s-bh/2,3,h-bh-3),bw,bh)
@@ -299,11 +301,6 @@ export class BattleMap{
       const chosen=i===sel||i===this.focus
       if(active&&p!==g.human&&!g.shield(i)){
         const n=from?(from.has(i)?g.number(sel):0):g.sources(i,g.human).reduce((a,j)=>a+g.number(j),0)
-        if(!n&&sel<0&&g.followSource(i,g.human)>=0){
-          c.strokeStyle='#00435a';c.lineWidth=.85;c.stroke(inside)
-          c.strokeStyle='#5ffff1';c.lineWidth=.54;c.setLineDash([.95,.58]);c.lineDashOffset=-stamp/275;c.stroke(inside);c.setLineDash([])
-          c.fillStyle='#23dcc12e';c.fill(topShape)
-        }
         if(n>0&&g.odds(i,g.human,n)>=.62){
           const follow=g.me.chain>0&&!g.me.route?.includes(i)
           if(follow){
@@ -328,6 +325,7 @@ export class BattleMap{
       type(c,['예약','NEXT'][this.lang],0,0,17,'#a7fff5','',0)
       c.restore()
     }
+    this.routeOverlay(c,g,R,stamp)
     this.drawMarches(now,R,remainder)
     const target=this.drag?.order&&this.drag.moved?this.hit(this.drag.last.x,this.drag.last.y):this.hover
     if(active&&target>=0&&g.own[target]!==g.human){
@@ -347,10 +345,32 @@ export class BattleMap{
     this.drawMini(now)
     if(this.drag?.order&&this.drag.moved){
       const b=this.drag.last,src=this.drag.source,a=this.point(tiles[src])
-      const end=this.hit(b.x,b.y);const valid=g.reach(src,g.human).has(end)&&!g.protectedFrom(end,g.human)
+      const end=this.hit(b.x,b.y);const valid=g.map.set.has(end)&&src!==end
       c.strokeStyle=valid?'#fff28d':'#fff9';c.lineWidth=4;c.setLineDash([7,5]);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();c.setLineDash([])
       drawArt(c,'icons',0,b.x,b.y,42)
     }
+  }
+  routeOverlay(c,g,R,stamp){
+    const path=g.me?.waypoints
+    const marker=(i,tile,color)=>{
+      if(!g.map.set.has(i)||!ART.orders)return
+      const {x,y}=this.point(this.world.cells[i]),w=ART.orders.width/3,size=clamp(R*.75,24,46)
+      const yy=y-R*.53-5+Math.sin(stamp/220)*2
+      c.save();c.beginPath();c.arc(x,yy,size*.54,0,Math.PI*2);c.fillStyle='#132741';c.fill()
+      c.strokeStyle=color;c.lineWidth=2.5;c.stroke()
+      c.drawImage(ART.orders,tile%3*w,Math.floor(tile/3)*w,w,w,x-size/2,yy-size/2,size,size);c.restore()
+    }
+    if(path?.length){
+      c.save();c.lineCap='round';c.lineJoin='round';c.beginPath()
+      for(const [j,i] of path.entries()){
+        const {x,y}=this.point(this.world.cells[i])
+        if(j)c.lineTo(x,y);else c.moveTo(x,y)
+      }
+      c.lineWidth=8;c.strokeStyle='#102039d9';c.stroke()
+      c.lineWidth=4;c.setLineDash([11,9]);c.lineDashOffset=-stamp/42;c.strokeStyle='#52fce6';c.stroke();c.restore()
+      if(g.relic!==path.at(-1))marker(path.at(-1),3,'#58ffe1')
+    }
+    if(g.relic!=null)marker(g.relic,5,'#ffcb42')
   }
   markCapitals(c,g,R,stamp,vis){
     if(this.placing)return
