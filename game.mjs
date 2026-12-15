@@ -1,7 +1,7 @@
-import {initSound,playFx,duckVoice,preloadAudio,mix,stopVoice,voiceCue} from './audio.mjs?v=crown1'
-import {partyRoom,linkRoom,command,duelFrame,receiveFrame} from './duel.mjs?v=crown1'
-import {chainWindow,RUSH,MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs?v=crown1'
-import {BattleMap,preload,TEAM} from './map.mjs?v=crown1'
+import {initSound,playFx,duckVoice,preloadAudio,mix,stopVoice,voiceCue} from './audio.mjs?v=crown2'
+import {partyRoom,linkRoom,command,duelFrame,receiveFrame} from './duel.mjs?v=crown2'
+import {chainWindow,RUSH,MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs?v=crown2'
+import {BattleMap,preload,TEAM} from './map.mjs?v=crown2'
 
 const $=id=>document.getElementById(id)
 const shapes={
@@ -70,7 +70,7 @@ function duelMenu(invite=''){
 }
 function connectRoom(code,host){
   disconnect()
-  const url=location.origin+location.pathname+'?v=crown1#join='+code
+  const url=location.origin+location.pathname+'?v=crown2#join='+code
   modal('wait',tx('친구 대전','Online duel'),ico(0),'<div class="duelPair">'+heroArt(0)+'<strong>VS</strong>'+heroArt(1)+'</div><p id="linkState" class="sub">'+tx('연결 중…','Connecting…')+'</p>'+
     (host?'<div id="invite" hidden><strong>'+code+'</strong><input readonly id="url" aria-label="Invite URL"><div class="joinRow"><button class="btn-blue" id="copyLink">'+tx('링크 복사','Copy link')+'</button><button class="gold" id="shareLink">'+tx('초대하기','Share')+'</button></div></div>':'')+
     '<p class="instruction">'+tx('연결이 끝날 때까지 이 창을 열어 두세요.','Keep this window open until the connection is ready.')+'</p>')
@@ -144,7 +144,8 @@ function packet(f,sender=1){
     if(f.op==='follow'&&G.map.set.has(f.i)){showPlan(f.i,f.n);return}
     if(f.n&&f.op==='train'&&G.map.set.has(f.i)){map.fx({i:f.i,count:f.n,type:'recruit'});effect('level')}
     if(f.n&&f.op==='buy')effect('level')
-    if(f.n&&['go','gather'].includes(f.op)&&G.map.set.has(f.i))sent(f.i,f.n)
+    if(f.n&&['go','gather','quick'].includes(f.op)&&G.map.set.has(f.i))sent(f.i,f.n)
+    if(!f.n&&f.op==='quick'){staleTarget();return}
     if(!f.n)message(tx('명령 실패 · 병력과 골드를 확인하세요.','Order failed. Check troops and gold.'))
     return
   }
@@ -610,7 +611,7 @@ function ordersHUD(){
   const threat=map.threat=G.danger(),active=p.guardUntil>G.t,wait=Math.ceil((p.guardReady||0)-G.t)
   if(threat&&!lastThreat&&G.t-alarmAt>12){
     alarmAt=G.t;speak(p.code,false,'alarm')
-    message(tx('적군 '+threat+'명 수도 접근! 왕관을 눌러 방어하세요','Capital under attack! Tap the crown to defend'),1600)
+    message(wait>0?tx('수도 접근 중 · 적 '+threat,'Incoming · '+threat):tx('적군 '+threat+'명 수도 접근! 왕관을 눌러 방어하세요','Capital under attack! Tap the crown to defend'),1600)
   }
   lastThreat=threat
   const canGuard=threat&&!active&&wait<=0&&!G.shield(p.home)
@@ -619,6 +620,7 @@ function ordersHUD(){
   home.classList.toggle('protected',active)
   set('stronghold',crownIcon+'<span><b>'+esc(W.cells[p.home].name[pref.lang])+' · '+G.arm[p.home]+'</b><small>'+detail+'</small></span>')
   const target=G.recommend(map.suggest)
+  map.offer=target
   map.suggest=target?.i??-1
   strike.hidden=!target
   if(!target)return
@@ -634,16 +636,25 @@ function defend(){
   if(G.danger()&&!(G.me.guardReady>G.t)&&!remote('guard')&&G.guard())guardFeedback()
   hud()
 }
-function strikeNow(expected=map.suggest){
+function staleTarget(){
+  message(tx('전선이 바뀌어 출정을 취소했습니다','Front changed. Order cancelled.'),1000)
+  hud()
+}
+function strikeNow(expected=map.offer){
   if(!G?.me?.alive||paused||popup||$('strike').hidden)return
   const i=map.suggest
-  if(i<0||expected!==i||performance.now()-strikeAt<260||G.recommend(i)?.i!==i){hud();return}
+  if(performance.now()-strikeAt<260)return
+  if(i<0||expected?.i!==i||G.recommend(i)?.i!==i)return staleTarget()
   strikeAt=performance.now()
   const t=W.cells[i],pos=map.point(t)
   if(pos.x<50||pos.x>map.w-50||pos.y<110||pos.y>map.h-170||map.cam.s<3){
     map.fitted=false;map.look(t.x,t.y,Math.min(map.maxS,Math.max(map.cam.s,Math.min(6,map.w/75))))
   }
-  order(i)
+  $('welcome').hidden=true;hint('',0)
+  if(remote('quick',i,expected.n,expected.def))return
+  const n=G.quickOrder(G.human,i,expected.n,expected.def)
+  if(n)sent(i,n)
+  else staleTarget()
 }
 function hud(force=false){
   if(!G||phase==='selection')return
@@ -701,7 +712,7 @@ function frame(now){
   }
   if(G&&phase!=='lobby'&&(!popup||phase==='selection')){
     map.draw(now,Math.min(.08,acc))
-    if(now-lastUI>=220){hud();lastUI=now}
+    if(now-lastUI>=120||map.threat!==G.danger()){hud();lastUI=now}
     if(now>welcomeEnd)$('welcome').hidden=true
     if(now>msgUntil)$('status').textContent=''
     if(now>tipUntil&&phase!=='selection')$('prompt').textContent=''
@@ -715,8 +726,8 @@ function setup(){
   window.speechSynthesis?.getVoices()
   bind('duel',()=>duelMenu())
   bind('tPlay',play);bind('tCont',()=>newRound({saved:resume}));bind('arena',arena);bind('tRules',()=>rules());bind('tSettings',()=>showSettings());bind('tCodex',codex);bind('tHistory',records);bind('tSound',soundToggle)
-  $('strike').onpointerdown=()=>{pressedTarget=map.suggest}
-  bind('strike',e=>strikeNow(e.detail?pressedTarget:map.suggest));bind('stronghold',defend)
+  $('strike').onpointerdown=()=>{pressedTarget=map.offer}
+  bind('strike',e=>strikeNow(e.detail?pressedTarget:map.offer));bind('stronghold',defend)
   bind('menuB',()=>showSettings(true));bind('zHome',()=>map.home());bind('zFit',()=>map.fit())
   bind('zIn',()=>map.zoom(1.35));bind('zOut',()=>map.zoom(1/1.35))
   bind('speed',()=>{pref.speed=pref.speed===1?2:pref.speed===2?4:1;hud();savePref()})
