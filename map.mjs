@@ -1,4 +1,4 @@
-import {realms,stackType,dist} from './engine.mjs?v=duel3'
+import {realms,stackType,dist} from './engine.mjs?v=rush1'
 export const TEAM=['#3486f4','#f35952','#29bb74','#ffb82c']
 const EDGE=['#123d9c','#a32f3c','#107552','#b86015']
 const LIGHT=['#8bcbff','#ff9d79','#98eda4','#ffe16f']
@@ -95,7 +95,7 @@ export class BattleMap{
     c.strokeRect(clamp(x+this.cam.x*s-bw/2,3,w-bw-3),clamp(y+this.cam.y*s-bh/2,3,h-bh-3),bw,bh)
   }
   set(g,start=true,reveal=false){
-    this.g=g;this.hover=-1;this.focus=-1;this.effects=[];this.goal=null;this.drag=null;this.points.clear()
+    this.kick=null;this.g=g;this.hover=-1;this.focus=-1;this.effects=[];this.goal=null;this.drag=null;this.points.clear()
     this.resize();this.fit(true)
     this.miniLast=-1000;this.miniTransform=null;this.intro=null
     if(start&&g.me?.alive&&(g.region==='world'||this.fitS<3.65)){
@@ -207,6 +207,13 @@ export class BattleMap{
     el.addEventListener('blur',()=>this.focus=-1)
   }
   fx(e){
+    if(this.motion&&!e.auto&&this.g.human===e.p&&(e.type==='capture'||e.type==='repel')){
+      const q=this.point(this.world.cells[e.i]),a=this.point(this.world.cells[e.at]||this.world.cells[e.i])
+      if(q.x>0&&q.x<this.w&&q.y>0&&q.y<this.h){
+        const angle=Math.atan2(q.y-a.y,q.x-a.x)
+        this.kick={angle,strength:e.oldCap?7:e.gold?5:e.type==='repel'?1.8:2.6,start:performance.now()}
+      }
+    }
     if(this.effects.length>65)this.effects.shift()
     if(['capture','repel','support','recruit'].includes(e.type))this.effects.push({...e,birth:performance.now()})
   }
@@ -242,6 +249,12 @@ export class BattleMap{
     const s=co.s,R=10*s,stamp=this.motion?now:0
     c.setTransform(this.d,0,0,this.d,0,0);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'
     c.fillStyle='#157ebd';c.fillRect(0,0,this.w,this.h)
+    if(this.kick&&this.motion&&!this.drag){
+      const {start,angle,strength}=this.kick,u=clamp((now-start)/190,0,1)
+      const offset=Math.sin(u*11)*strength*(1-u)**2
+      c.translate(offset*Math.cos(angle),offset*Math.sin(angle))
+      if(u===1)this.kick=null
+    }
     const sea=ART.sea
     const waterSize=Math.max(this.w,this.h)*1.17
     c.drawImage(sea,(this.w-waterSize)/2+Math.sin(stamp/19000)*5,(this.h-waterSize)/2+Math.cos(stamp/21000)*5,waterSize,waterSize)
@@ -286,7 +299,11 @@ export class BattleMap{
       if(active&&p!==g.human&&!g.shield(i)){
         const n=from?(from.has(i)?g.number(sel):0):g.sources(i,g.human).reduce((a,j)=>a+g.number(j),0)
         if(n>0&&g.odds(i,g.human,n)>=.62){
-          c.strokeStyle='#fff79e';c.lineWidth=.57;c.setLineDash([1.5,.9]);c.lineDashOffset=-stamp/370;c.stroke(inside);c.setLineDash([])
+          const follow=g.me.chain>0&&!g.me.route?.includes(i)
+          if(follow){
+            c.save();c.shadowColor='#ff8315';c.shadowBlur=10;c.strokeStyle='#f1660a';c.lineWidth=1.1;c.stroke(inside);c.restore()
+          }
+          c.strokeStyle=follow?'#fffbd1':'#fff79e';c.lineWidth=follow?.72:.57;c.setLineDash([1.5,.9]);c.lineDashOffset=-stamp/370;c.stroke(inside);c.setLineDash([])
           c.fillStyle='rgba(255,244,125,'+(.105+.055*Math.sin(stamp/340))+')';c.fill(topShape)
         }
       }
@@ -371,10 +388,17 @@ export class BattleMap{
     for(const m of g.marches){
       const a=this.point(tiles[m.at]),b=this.point(tiles[m.path[0]])
       if(Math.max(a.x,b.x)<-80||Math.min(a.x,b.x)>this.w+80||Math.max(a.y,b.y)<-80||Math.min(a.y,b.y)>this.h+80)continue
-      const slot=g.players[m.p].slot,k=m.k,sea=dist(tiles[m.at],tiles[m.path[0]])>23
+      const elapsed=g.duel&&g.human===1?clamp((now-(g.frameAt||now))/1000,0,.24):0
+      const duration=clamp(dist(tiles[m.at],tiles[m.path[0]])/17.32*.91,.66,3)
+      const k=Math.min(.99,m.k+elapsed/duration*(m.rush?1.5:1)*(g.frenzy?1.3:1)*(g.perk(g.players[m.p],'horse')?1.25:1))
+      const slot=g.players[m.p].slot,sea=dist(tiles[m.at],tiles[m.path[0]])>23
       c.save();c.lineCap='round';c.lineJoin='round';c.strokeStyle=EDGE[slot]+'db';c.lineWidth=5;c.beginPath();c.moveTo(a.x,a.y)
       for(const i of m.path){const p=this.point(tiles[i]);c.lineTo(p.x,p.y)}
-      c.stroke();c.lineWidth=2;c.strokeStyle='#fffac9';c.setLineDash([5,6]);c.lineDashOffset=-now/110;c.stroke();c.restore()
+      c.stroke()
+      if(m.rush){
+        c.strokeStyle='#ff8922';c.lineWidth=5;c.shadowBlur=8;c.shadowColor='#ffb32a';c.stroke()
+      }
+      c.lineWidth=2;c.strokeStyle='#fffac9';c.setLineDash([5,6]);c.lineDashOffset=-now/110;c.stroke();c.restore()
       const goal=this.point(tiles[m.path.at(-1)])
       if(g.own[m.path.at(-1)]!==m.p&&R>18){
         c.save();c.translate(goal.x,goal.y)
@@ -390,6 +414,15 @@ export class BattleMap{
       const size=clamp(.65*R,17,51)
       for(let j=n-1;j>=0;j--){
         const v=clamp(k*.58+k*k*.42-j*.14,0,1),x=a.x+(b.x-a.x)*v,y=a.y+(b.y-a.y)*v-Math.sin(v*Math.PI)*R*.15+(j-1)*size*.2
+        if(m.rush&&this.motion&&j===0){
+          c.save();c.translate(x,y);c.rotate(Math.atan2(b.y-a.y,b.x-a.x))
+          for(let t=-2;t<=2;t++){
+            const l=size*(.87+.28*Math.sin(now/52+t*3)),yy=t*size*.115
+            const grad=c.createLinearGradient(-l,0,0,0)
+            grad.addColorStop(0,'#ff630000');grad.addColorStop(.64,'#ffb21f');grad.addColorStop(1,'#fff9c1')
+            c.fillStyle=grad;c.beginPath();c.moveTo(-l,yy);c.lineTo(0,yy-2.6);c.lineTo(0,yy+2.6);c.fill()
+          }c.restore()
+        }
         shadow(c,x,y+size*.25,size*.36,size*.09)
         const bounce=this.motion?Math.abs(Math.sin(now*.016+j*1.8))*size*.11:0
         if(j===0&&!sea&&(m.n>=6||g.capital(m.at))){
@@ -421,9 +454,30 @@ export class BattleMap{
           drawArt(c,'impact',row*4+Math.floor(u*4),x+dx,y+dy,s*scale)
         }
         if(!heal){
+          const power=e.gold||e.oldCap?1.45:e.chain>1?1.15:1
+          if(life<.48&&R>18&&e.p===this.g.human){
+            c.save();c.translate(x,y)
+            const u=life/.48
+            c.globalAlpha=(1-u)**1.3;c.strokeStyle=capture?'#fff3a1':'#e3f8ff';c.lineWidth=4*(1-u)+.5
+            c.beginPath();c.arc(0,0,R*power*(.35+Math.sqrt(u)*.86),0,Math.PI*2);c.stroke()
+            for(let j=0;j<Math.floor(power*15);j++){
+              const angle=j*2.39996+e.i,rad=R*power*(.32+u*(.65+(j%4)*.24))
+              const dx=Math.cos(angle),dy=Math.sin(angle)
+              c.strokeStyle=j%3===0?'#fff':capture?'#ffcd42':'#8de6ff'
+              c.beginPath();c.moveTo(dx*rad,dy*rad+u*u*15)
+              c.lineTo(dx*(rad+R*.23),dy*(rad+R*.23)+u*u*15);c.stroke()
+            }
+            c.restore()
+          }
           flash(2,.04,.62,1.15,0,s*.14)
-          flash(0,0,.32,1.52)
-          flash(1,.08,.39,1.46)
+          c.save();c.translate(x,y)
+          const src=this.world.cells[e.at]
+          if(src)c.rotate(Math.atan2(tiles[e.i].y-src.y,tiles[e.i].x-src.x)+.58)
+          c.translate(-x,-y)
+          if(capture)flash(0,0,.31,1.45*power)
+          else flash(3,0,.36,1.36)
+          c.restore()
+          flash(1,.045,.36,1.35*power)
         }
         if(capture||heal)flash(3,heal?0:.19,.65,1.56)
         if(R>20&&life>.11){
@@ -434,7 +488,8 @@ export class BattleMap{
             const loss=capture?e.before:e.lost
             type(c,'−'+loss,x,ty,clamp(s*.28,16,27),'#fff4d6','#931e12',4)
             if(e.p===this.g.human&&life>.29){
-              const gain=this.world.cells[e.i].city?6:3
+              const gain=(this.world.cells[e.i].city?6:3)+(e.gold||0)
+              if(e.bonus)type(c,'+'+e.bonus+['명',' troops'][this.lang],x+38,ty-3,15,'#99ffaf','#103e2b',3)
               if(capture)drawArt(c,'icons',4,x-16,ty+22,21)
               type(c,capture?'+'+gain:['격퇴됨','Blocked'][this.lang],x+(capture?9:0),ty+22,16,capture?'#ffde5e':'#ffccb9','#4f211a',3)
             }

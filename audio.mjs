@@ -39,7 +39,16 @@ export function playFx(name,pan=0){
     a.gain.setValueAtTime(amount,t);a.gain.exponentialRampToValueAtTime(.0001,t+.29)
     o.connect(a);a.connect(bus);o.start(t);o.stop(t+.3)
   }
-  if(name==='hit'||name==='coin'||name==='clash'){
+  if(name==='breakthrough'||name==='chain'){
+    const heavy=name==='breakthrough'
+    thump(heavy?.72:.51);burst(4100,450,.19,.61);burst(540,115,.39,1.35,.034)
+    burst(720,5800,.28,.28,.045,1.6,.072)
+    if(heavy){thump(.38,.115);burst(1420,200,.58,.7,.095);burst(3900,870,.38,.27,.12,3)}
+    for(let i=0;i<(heavy?9:4);i++)burst(2400+Math.random()*3500,1800,.13,.32,.11+Math.random()*.24,7)
+  }else if(name==='block'){
+    thump(.38);burst(480,130,.15,1.25)
+    for(const f of [1720,2381,3820])burst(f,f*.91,.38,.58,.012,21)
+  }else if(name==='hit'||name==='coin'||name==='clash'){
     thump(.55);burst(3300,340,.28,.7);burst(470,135,.44,1.3,.03)
     for(const f of [1717,2861,4317])burst(f,f*.94,.33,.32,.017,28)
     if(name==='coin')for(let i=0;i<3;i++)burst(4400+i*317,3910,.16,.28,.105+i*.047,11)
