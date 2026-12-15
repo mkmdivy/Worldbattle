@@ -1,0 +1,185 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {existsSync, readFileSync} from 'node:fs'
+const root=new URL(existsSync(new URL('../dist/engine.mjs',import.meta.url))?'../dist/':'../',import.meta.url)
+const {Match,MODES,RARES,realms,lottery,prepareBoard,makeRegion,stackType,GRACE,HARD,cost}=await import(new URL('engine.mjs',root))
+const data=n=>JSON.parse(readFileSync(new URL('data/'+n+'.json',root),'utf8'))
+const w=prepareBoard(data('board'),data('map'),data('voices'))
+const seeded=(seed=12)=>()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+const match=(opts={})=>new Match(w,{spawn:126,...opts},seeded())
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+' differs from '+b)
+const snapshot=g=>JSON.parse(JSON.stringify(g.snapshot()))
+
+test('The world map includes named Seoul and Rome tiles, voices and 32 illustrations',()=>{
+  assert.equal(w.cells.length,238)
+  assert.equal(w.cells[126].code,'KR')
+  assert.equal(w.cells[93].code,'IT')
+  assert.equal(w.cells[72].cont,2)
+  assert.equal(realms.length,32)
+  assert.equal(new Set(realms.map(h=>h[3]+'/'+h[4])).size,32)
+  const codes=new Set([...w.origins.map(t=>t.code),...Object.keys(RARES),...w.cells.map(t=>t.code)])
+  for(const code of codes){
+    const c=w.cards[code]
+    assert.ok(c.voice?.[1],code)
+    assert.ok(realms[c.hero][6].split(' ').includes(code),code)
+  }
+})
+test('All seven regions are connected with symmetric playable edges',()=>{
+  assert.equal(Object.keys(MODES).length,7)
+  for(const key of Object.keys(MODES)){
+    const r=makeRegion(w,key),seen=new Set([r.ids[0]])
+    for(const i of seen)for(const j of r.nb[i]){
+      assert.ok(r.set.has(j)&&r.nb[j].includes(i))
+      seen.add(j)
+    }
+    assert.equal(seen.size,r.ids.length)
+    assert.equal(r.goal,Math.ceil(.6*r.ids.length))
+    assert.ok(r.weights.every(o=>o.weight>0&&r.set.has(o.i)))
+  }
+})
+test('Land-area draw favors large areas and includes all five super nations',()=>{
+  const rng=seeded(4573),r=makeRegion(w,'world'),counts={}
+  for(let i=0;i<100000;i++){
+    const v=lottery(r,rng)
+    assert.ok(r.set.has(v.i))
+    counts[v.code]=(counts[v.code]||0)+1
+  }
+  const rare=Object.keys(RARES).reduce((a,c)=>a+counts[c],0)
+  assert.ok(rare>390&&rare<610)
+  assert.ok(counts.RU>counts.CA&&counts.CA>counts.IN&&counts.IN>counts.KR)
+  for(const [idx,code] of r.rare.entries()){
+    const draws=[.00001,(idx+.5)/r.rare.length]
+    assert.deepEqual(lottery(r,()=>draws.shift()),{code,i:RARES[code]})
+  }
+})
+test('Champion can pick a tile or get exactly double the recruitment rate',()=>{
+  const a=match(),b=match({bonus:'double'})
+  assert.equal(a.me.home,126)
+  assert.equal(a.me.code,'KR')
+  near(b.rate(126),a.rate(126)*2)
+  assert.equal(b.players[1].boost,false)
+  for(const spawn of [203,219,237]){
+    const g=match({spawn})
+    assert.equal(g.me.lands,3)
+    assert.equal(g.me.total,30)
+  }
+})
+test('Production, recruitment and upgrades respect resource and stack caps',()=>{
+  const g=match(),p=g.me,i=p.home
+  const base=g.rate(i)
+  assert.equal(g.upgrade(p.id,0),true)
+  near(g.rate(i),1.2*base)
+  assert.equal(p.coins,15)
+  assert.equal(g.upgrade(p.id,0),false)
+  assert.equal(g.recruit(p.id,i),0)
+  p.coins=1000
+  assert.equal(g.recruit(p.id,i),8)
+  assert.equal(p.coins,982)
+  g.arm[i]=98
+  assert.equal(g.recruit(p.id,i),1)
+  assert.equal(g.recruit(p.id,i),0)
+  assert.equal(g.recruit(p.id,g.players[1].home),0)
+  assert.equal(g.arm[i],HARD)
+  for(let k=0;k<3;k++)assert.ok(g.upgrade(0,0))
+  assert.equal(cost(p,0),Infinity)
+  assert.equal(g.upgrade(0,0),false)
+})
+test('A shield permits friendly gathering, blocks hostile entry, and expires',()=>{
+  const g=match(),home=g.me.home
+  assert.equal(g.protectedFrom(home,0),false)
+  assert.equal(g.protectedFrom(home,1),true)
+  const sent=g.gather(home)
+  assert.equal(sent,10)
+  assert.ok(g.marches.every(m=>m.path.at(-1)===home))
+  assert.equal(g.gather(home),0)
+  g.t=GRACE
+  assert.equal(g.protectedFrom(home,1),false)
+  for(let i=0;i<60;i++)g.advance(.08)
+  assert.equal(g.arm[home],28)
+  assert.equal(g.marches.length,0)
+})
+test('Half sends, illegal paths and serialized marches preserve troop totals',()=>{
+  const g=match(),home=g.me.home
+  g.half=true
+  const j=g.map.nb[home].find(i=>g.own[i]===-1)
+  assert.equal(g.launch(g.players[1].home,0,home),0)
+  assert.equal(g.launch(j,0,home),9)
+  g.advance(.22);g.count()
+  assert.equal(g.me.total,30)
+  assert.equal(g.arm[home],9)
+  const saved=snapshot(g),copy=Match.restore(w,saved,seeded())
+  assert.ok(copy)
+  assert.deepEqual(snapshot(copy),snapshot(g))
+  assert.equal(Match.restore(w,{version:3}),null)
+  for(const change of [s=>s.marches[0].path=[],s=>s.arm[home]=NaN,s=>s.players[0].hero=120,s=>s.cd=null,s=>s.human=12]){
+    const broken=snapshot(g);change(broken.state)
+    assert.equal(Match.restore(w,broken),null)
+  }
+})
+test('Forts, mines, archers and commanders affect the simulation',()=>{
+  const g=match(),p=g.me
+  const target=w.cells.find(t=>t.spec==='fort'&&g.own[t.id]===-1).id
+  assert.equal(stackType(w,target,12),2)
+  near(g.strength(target,0,10)[1],g.arm[target]*1.23)
+  near(g.income({...p,mines:p.mines+1})-g.income(p),.21)
+  const tower=w.cells.find(t=>t.spec==='range'&&g.own[t.id]===-1).id
+  assert.equal(stackType(w,tower,15),1)
+  const next=g.map.nb[tower][0]
+  g.own[tower]=0;g.arm[tower]=15;g.cd[tower]=0
+  g.own[next]=1;g.arm[next]=5;g.rng=()=>0
+  g.support(tower,0,.1)
+  assert.equal(g.arm[next],4)
+  g.cd[tower]=1;g.support(tower,0,.5)
+  near(g.cd[tower],.375)
+})
+test('Capturing a capital transfers territory and removes its outstanding marches',()=>{
+  const g=match({slots:[0,1]}),loser=g.players[1],dest=loser.home
+  g.t=GRACE+1
+  assert.ok(g.gather(dest,1)>0)
+  g.battle({p:0,n:90,at:g.me.home},dest);g.count()
+  assert.equal(loser.alive,false)
+  assert.equal(loser.lands,0)
+  assert.ok(!g.marches.some(m=>m.p===1))
+  g.step(.08)
+  assert.ok(g.over&&g.winner===0)
+})
+test('Spectator queue is opt-in. Endgame acceleration and timer settle once',()=>{
+  const g=match({watch:true}),h=g.players[0].home
+  assert.equal(g.queue,false);assert.equal(g.human,-1)
+  g.queue=true;g.players[0].upgradeAt=g.limit+1
+  const events=[];g.emit=e=>events.push(e.type)
+  const base=g.rate(h)
+  g.t=g.limit*.8;g.step(.08)
+  assert.ok(g.frenzy);near(g.rate(h),base*1.7)
+  assert.ok(Match.restore(w,snapshot(g)).queue)
+  g.t=g.limit-.05;g.step(.08);g.step(.08)
+  assert.equal(g.remaining,0)
+  assert.equal(events.filter(x=>x==='finish').length,1)
+  assert.equal(g.winner,g.ranks[0].id)
+})
+test('Manual control disables auto launches while recruiting continues',()=>{
+  const g=match()
+  g.auto=false;const start=g.me.total
+  for(let i=0;i<210;i++)g.step(.08)
+  assert.ok(g.me.total>start&&!g.marches.some(m=>m.p===0))
+  assert.equal(g.me.took,0)
+  g.auto=true;g.step(.08)
+  assert.ok(g.marches.some(m=>m.p===0))
+})
+for(const [idx,region] of Object.keys(MODES).entries()){
+  test('Full bot match terminates with consistent ownership on '+region,()=>{
+    const g=new Match(w,{region,watch:true,diff:['normal','hard','easy'][idx%3]},seeded(113+idx))
+    let frames=0
+    while(!g.over&&frames++<Math.ceil(g.limit/.16)+2){
+      g.step(.16)
+      if(frames%100===0){
+        assert.ok(g.live.every(p=>g.own[p.home]===p.id))
+        assert.ok(g.map.ids.every(i=>g.arm[i]>=1&&g.arm[i]<=HARD&&(g.own[i]===-1||g.players[g.own[i]].alive)))
+        assert.ok(g.marches.every(m=>m.n>0&&m.path.length&&g.players[m.p].alive))
+      }
+    }
+    assert.ok(g.over&&g.t<=g.limit)
+    assert.equal(g.winner,g.ranks[0].id)
+    assert.ok(g.live.length===1||g.t===g.limit||g.ranks[0].lands>=g.map.goal)
+  })
+}

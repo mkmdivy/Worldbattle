@@ -1,48 +1,23 @@
 # World Battle
 
-A world-conquest board game for phones. The world map is cut into a hex grid; each land hex is a territory.
-The rules are classic **Risk**, nothing more:
+![World Battle](art/cover.webp)
 
-1. **Deploy** — 1 army for every 3 territories (at least 3), plus a bonus for each whole continent you hold.
-2. **Attack** — from a territory with 2+ armies into a neighbour. Attacker rolls up to 3 dice, defender up to 2;
-   highest dice are compared in pairs, ties go to the defender. Win a territory and you move armies in.
-   Take at least one territory in a turn and you get a card; three cards (a set) trade for armies (4, 6, 8, 10, 12, 15, …).
-3. **Move** — once per turn, shift armies between two of your territories connected through your land.
+세계지도 위에서 출신국을 뽑고, 병력을 모아 도시와 수도를 점령하는 실시간 게임입니다. 한국어와 영어를 지원합니다.
 
-Win by holding two thirds of the territories, or by knocking everyone out. You play against 1–3 AI players.
+## 플레이
 
-Play: open `index.html` through a web server (GitHub Pages serves it as is). The game saves itself in the browser.
+- 세계전은 238칸, 최대 15분입니다. 지역 전장 6개는 최대 7분입니다. 봇 1~3명과 플레이하거나 관전 중 다음 판에 참가하세요.
+- 노란 점선이 있는 땅을 누르면 인접한 병력이 출정합니다. 한 부대만 보내려면 드래그하세요. 자동 모드에서도 직접 명령할 수 있습니다.
+- 수도는 처음 60초 동안 보호됩니다. 수도를 잃으면 모든 땅이 넘어갑니다. 전장의 60%를 차지하거나 최후까지 남으면 승리하며, 시간이 끝나면 영토 수로 순위를 정합니다.
+- 금광은 수입을 늘리고 요새는 방어력을 높입니다. 궁수탑과 수도는 병력이 10명 이상일 때 두 칸 이내의 전투를 지원합니다. 전투는 병력 수와 특성, 강화, 소폭의 무작위 변수로 판정합니다.
+- 마지막 20% 시간에는 생산과 행군이 빨라집니다. 우승하면 다음 판에 병력 생산 두 배 또는 출발지 지정을 선택할 수 있습니다.
 
-## Files
-| | |
-|---|---|
-| `index.html` | the whole game: rules, AI, board drawing, the miniature sprites (SVG), phone UI |
-| `data/board.json` | the board: 76 hex territories, neighbours, sea crossings, continents and bonuses |
-| `tools/board.js` | builds `board.json` from the country raster (`node tools/board.js 19`, the number is the hex size) |
-| `data/map.json` | world country raster (0.5°), `data/cities.json` real city names used for territory names |
-| `test/` | `sim.js` AI-only games must finish; `flow.js` one human turn through the buttons; `shots.js` phone screenshots |
-| `legacy/` | the previous real-time version, kept for parts (also on the `legacy-v1` branch) |
+## Development
 
-## Pieces
-Classic Risk miniatures drawn in SVG: infantry = 1, cavalry = 5, artillery = 10. A territory shows up to three
-figures and its exact count on a badge. One symbol per piece serves every player (the plastic colour is `currentColor`).
+Serve the repository root over HTTP with a static host supporting JavaScript modules. No build is required. The hosted source layout keeps the web files inside dist. The GitHub layout serves them from the root.
 
-
-## Game feel (benchmarks: State.io / Galcon one-gesture control, Candy Crush combos, Clash Royale & Brawl Stars impact, Vampire Survivors reward drip)
-- Matches are played on one region (Europe, S. America, Africa, Asia, Americas, Europe+Africa, or the World) fitted to the phone screen: no panning needed.
-- Lands one tap would probably take glow green; tapping one sends every neighbouring army at once.
-- Captures: white flip, particles, +1 coin flying to the HUD, shake + short hit-stop, vibration, rising-pitch chime.
-- Captures within 3 s chain into a COMBO; each step adds bonus troops (up to +5). Banners for first capture, cities ★, capitals 👑, whole continents.
-- Capitals are shielded for the first minute. Region matches last 7 minutes, the World 15.
-
-## Rules (current: real time)
-- 238 hex territories named after capitals and big cities (`node tools/board.js` builds `data/board.json`).
-- Everyone plays at once. Each player starts on a real capital 🏰 plus two neighbours; the rest is neutral.
-- Owned land makes soldiers by itself: capital fastest, cities ★ faster, a whole continent ×2. Natural growth stops at 30 (capital 45); no stack passes 99.
-- Tap your land, then where to send (or drag). Troops march over your own land; on arrival Risk dice decide (3 vs 2, a capital defends with 3, ties to the defender).
-- Take an enemy capital and their whole empire is yours.
-- Cannons: a land with 10+ troops shells enemies up to 2 hexes away every ~3 s (50% to kill one), backing up attacks first.
-- ⬇ Gather: with one of your lands selected, every connected land sends its troops there (nearest first, up to 99).
-- 🤖 Auto: your borders attack when win chance ≥ 75% and back-line stacks move to the front; manual orders still work.
-- A match lasts 15 minutes: 60% of the world or last one standing wins early, otherwise most land wins.
-- AI: easy / normal / hard. `node test/sim.js 3 normal` runs AI-only games; `node test/flow.js` plays a little as a human.
+- Run `npm test` with Node 20 or newer. Run `node test/sim.js 3 normal all` for repeatable bot simulations across all seven maps.
+- Optional browser checks use `npm install`, `npx playwright install chromium`, then `npm run test:ui` or `npm run shots`.
+- The existing 0.5° raster and 238-tile board drive map geometry. Origins are weighted by land area using cosine latitude. Small origins share nearby tiles. A separate 0.5% world draw covers five rare nations. City labels are representative and regional maps include border areas.
+- The 32 commander illustrations are shared among origins. Voice lines use installed speech synthesis voices, with text fallback. Local saves and results are stored in this browser under wb_atlas_ keys. The game runs locally against bots.
+- See [art notes](ART.md). The fonts include [Jua](art/OFL-Jua.txt) and [Lilita One](art/OFL-Lilita.txt). Country lines are adapted from the repository's existing dialogue data.
