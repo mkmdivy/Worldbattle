@@ -53,3 +53,5 @@ Choose Play online → World royale to invite 1 to 23 friends by a single link. 
 The gold crown tracks home, including on the minimap. Tap the crown panel to recenter. As an enemy approaches the capital, tap the panel or press D to gain 80% extra capital defense for 2 seconds. It recharges in 14 game seconds. Tap the green recommendation or press Q to dispatch the displayed attacking force against the listed defenders. Recommendations respect half orders. Drag a friendly stack to order a single march. Red targeting rings mark incoming attacks on your territory, green rings mark outgoing attacks.
 
 Battle voices now default to the CC0 Fighter announcer. Choose Cast or Local in settings for the commander recordings or installed device voices.
+
+In Relic Rush, the gold expedition button hires 20 troops for 35 gold. They take 2.5 game seconds to arrive directly at the current relic city and resolve the encounter normally. The order has a 32-second cooldown. Capitals in this mode have 60% additional defense. A relic holder gains an extra 0.8 gold per game second.

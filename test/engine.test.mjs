@@ -545,3 +545,17 @@ test('All seven relic maps resolve within six minutes and preserve valid ownersh
     assert.ok(g.map.ids.every(i=>g.own[i]===-1||g.players[g.own[i]].alive))
   }
 })
+test('Expeditions only operate in relic rounds, avoid capitals, charge once and survive reload',async()=>{
+  const {expedition}=await import(new URL('campaign.mjs',root))
+  assert.ok(!expedition(match(),0))
+  const g=match({relic:true})
+  assert.ok(expedition(g,0))
+  assert.equal(g.me.coins,5)
+  const m=g.marches.find(m=>m.expedition!=null)
+  assert.ok(g.relic===m.path[0]&&!g.capital(m.path[0]))
+  const h=Match.restore(w,snapshot(g))
+  h.me.coins=200
+  assert.ok(!expedition(h,0))
+  h.advance(2.51)
+  assert.equal(h.own[m.path[0]],0)
+})
