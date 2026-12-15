@@ -33,9 +33,9 @@ const names=()=>[tx('쉬움','Easy'),tx('보통','Normal'),tx('어려움','Hard'
 const specText=(type)=>({range:tx('궁수탑','Archer tower'),fort:tx('요새','Fort'),mine:tx('금광','Gold mine'),wild:tx('평야','Field')})[type]
 const roleText=type=>({range:tx('주변 2칸 원거리 지원','Ranged support within 2 tiles'),fort:tx('방어력 +23%','Defense +23%'),mine:tx('초당 골드 +0.21','+0.21 gold/s'),wild:tx('기본 병력 생산','Recruits infantry')})[type]
 const savePref=()=>store('pref',pref)
-let W,map,G=null,booted=false,popup='',resume=null,phase='lobby',paused=true,lastTime=0,acc=0,endAt=0,queueBonus=null,placing=null,impactUntil=0,msgUntil=0,tipUntil=0,welcomeEnd=0,history=read('history',[]),menuOptions=null,heroIndex=0,rareOnly=false,ctx=null,voiceAt=-1e9,rollback=null,readyAt=0,saveError=false,languageReturn=null
+let W,map,G=null,booted=false,popup='',resume=null,phase='lobby',paused=true,lastTime=0,acc=0,endAt=0,queueBonus=null,placing=null,msgUntil=0,tipUntil=0,welcomeEnd=0,history=read('history',[]),menuOptions=null,heroIndex=0,rareOnly=false,ctx=null,voiceAt=-1e9,rollback=null,readyAt=0,saveError=false,languageReturn=null
 const unlocked=new Set(read('unlocked',[]))
-let lastUI=0,lastD=0,lastSaved=0
+let lastUI=0,lastSaved=0
 let noticeTimer
 for(const el of document.querySelectorAll('[data-icon]'))el.innerHTML=icon(el.dataset.icon)
 for(let i=0;i<26;i++){
@@ -389,7 +389,7 @@ function newRound({duel=null,saved=null,spawn=null,bonus=null,watch=pref.watch}=
     Object.assign(pref,{region:G.region,difficulty:G.diff,slots:G.players.map(p=>p.slot),watch:G.human===-1})
     savePref()
   }
-  G.emit=onEvent;G.selected=-1;impactUntil=0;$('match').classList.remove('rushing');delete $('combo').dataset.key
+  G.emit=onEvent;G.selected=-1;$('match').classList.remove('rushing');delete $('combo').dataset.key
   $('lobby').hidden=true;$('match').hidden=false;$('welcome').hidden=true
   $('status').textContent='';$('prompt').textContent='';$('combo').hidden=true;$('notice').textContent=''
   map.set(G,true,!saved);syncLobby()
@@ -415,7 +415,6 @@ let buzzAt=-1000
 function feedback(e){
   if(e.auto||!pref.motion||popup||document.hidden)return
   const now=performance.now(),heavy=e.oldCap||e.gold>0
-  if(e.type==='capture'&&!G.duel&&pref.speed===1)impactUntil=now+(heavy?82:42)
   if(pref.haptic&&navigator.vibrate&&now-buzzAt>160){
     buzzAt=now
     try{navigator.vibrate(heavy?[16,28,30]:e.type==='repel'?8:15)}catch{}
@@ -440,7 +439,8 @@ function streak(now){
     $('chainPerk').textContent=rush?tx('출정 속도 +50%','March +50%'):next?tx((next-chain)+'칸 더 점령 시 돌파',next-chain+' more for rush'):tx('최고 기록 도전','Keep going!')
     if(pref.motion&&chain&&el.animate)el.animate([{scale:1.13,rotate:'-3deg'},{scale:.97,offset:.6},{scale:1}],{duration:290,easing:'ease-out'})
   }
-  $('chainTime').textContent=(Math.ceil((left||rush)*10)/10).toFixed(1)+'s'
+  const timeText=(Math.ceil((left||rush)*10)/10).toFixed(1)+'s'
+  if($('chainTime').textContent!==timeText)$('chainTime').textContent=timeText
   if(rush&&left)$('chainPerk').textContent=tx('속도 +50% · ','Speed +50% · ')+Math.ceil(rush)+'s'
   $('chainFill').style.transform='scaleX('+(left?left/duration:rush/RUSH)+')'
   $('rushFill').style.transform='scaleX('+rush/RUSH+')'
@@ -591,9 +591,9 @@ function hud(force=false){
 function frame(now){
   const dt=Math.max(0,Math.min(.4,(now-lastTime)/1000));lastTime=now
   if(G?.duel&&phase==='battle'&&popup==='upgrades'&&now-lastUI>=350){lastUI=now;const gold=$('content').querySelector('.sub');if(gold)gold.textContent=tx('보유 골드 ','Gold ')+Math.floor(G.me.coins)+' · +'+G.income(G.me).toFixed(1)+tx(' /초',' /s');document.querySelectorAll('[data-buy]').forEach(b=>b.disabled=cost(G.me,+b.dataset.buy)>G.me.coins)}
-  if(phase==='battle'&&G&&!paused&&now>=impactUntil&&now>=readyAt&&(!G.duel||room?.host)){
+  if(phase==='battle'&&G&&!paused&&now>=readyAt&&(!G.duel||room?.host)){
     acc+=dt*(G.duel?1:pref.speed)
-    while(acc>=.08&&!G.over){G.step(.08);acc-=.08;if(now<impactUntil)break}
+    while(acc>=.08&&!G.over){G.step(.08);acc-=.08}
     if(G.duel&&!G.over)broadcast()
     if(now-lastSaved>4200){lastSaved=now;save()}
   }
@@ -607,7 +607,7 @@ function frame(now){
     if(!left)spawnAt(null)
   }
   if(G&&phase!=='lobby'&&(!popup||phase==='selection')){
-    if(now-lastD>=1000/48){map.draw(now);lastD=now}
+    map.draw(now,Math.min(.08,acc))
     if(now-lastUI>=220){hud();lastUI=now}
     if(now>welcomeEnd)$('welcome').hidden=true
     if(now>msgUntil)$('status').textContent=''

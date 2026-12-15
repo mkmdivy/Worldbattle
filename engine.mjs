@@ -127,6 +127,25 @@ export const cost=(p,k)=>p.level[k]>=4?Infinity:[25,55,100,170][p.level[k]]
 export const HARD=99
 export const stackType=(world,i,count)=>world.cells[i].spec==='range'?1:world.cells[i].spec==='fort'?2:count>=18?3:0
 const pick=(arr,rng)=>arr[Math.floor(arr.length*rng())]
+export function marchRate(g,m){
+  const cells=g.world.cells
+  const duration=Math.min(3,Math.max(.66,dist(cells[m.at],cells[m.path[0]])/17.32*.91))
+  return (m.rush?1.5:1)*(g.perk(g.players[m.p],'horse')?1.25:1)*(g.frenzy?1.3:1)/duration
+}
+export function marchProgress(g,m,now,remainder,history){
+  const remote=g.duel&&g.human>0,rate=marchRate(g,m)
+  const elapsed=remote?Math.min(.3,Math.max(0,(now-(g.frameAt??now))/1000)):remainder
+  let k=Math.min(1,m.k+elapsed*rate)
+  if(!remote)return k
+  const last=history.get(m.uid)
+  if(last?.at===m.at){
+    const dt=Math.max(0,Math.min(.12,(now-last.now)/1000))
+    const predicted=Math.min(k+.06,last.k+dt*rate)
+    k=Math.max(last.k,Math.min(1,k+(predicted-k)*Math.exp(-dt/.08)))
+  }
+  history.set(m.uid,{at:m.at,k,now})
+  return k
+}
 export class Match{
   constructor(world,options={},rand=Math.random){
     this.world=world;this.rng=rand;this.emit=()=>{}
@@ -342,8 +361,7 @@ export class Match{
   advance(dt){
     const arrivals=[]
     for(const m of this.marches){
-      const dur=Math.min(3,Math.max(.66,dist(this.world.cells[m.at],this.world.cells[m.path[0]])/17.32*.91))
-      m.k+=dt/dur*(m.rush?1.5:1)*(this.perk(this.players[m.p],'horse')?1.25:1)*(this.frenzy?1.3:1)
+      m.k+=dt*marchRate(this,m)
       if(m.k>=1)arrivals.push(m)
     }
     // Resolve synchronized arrivals from multiple source tiles as one attack.
@@ -360,7 +378,7 @@ export class Match{
     for(const m of arrivals){
       if(!this.players[m.p].alive)continue
       const i=m.path[0]
-      if(this.own[i]===m.p&&m.path.length>1){m.at=m.path.shift();m.k=0;continue}
+      if(this.own[i]===m.p&&m.path.length>1){m.at=m.path.shift();m.k=Math.min(.99,m.k-1);continue}
       const index=this.marches.indexOf(m);if(index===-1)continue
       this.marches.splice(index,1)
       if(this.own[i]===m.p)this.arm[i]=Math.min(HARD,this.arm[i]+m.n)
