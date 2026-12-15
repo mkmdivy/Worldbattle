@@ -35,62 +35,118 @@ export function receiveFrame(g,f){
   return true
 }
 
+// Short-lived 1v1 rooms. Use WebRTC when possible, encrypted MQTT otherwise.
+// Neither discovery address includes the invitation code. No retained messages.
+const enc=new TextEncoder(),dec=new TextDecoder()
+export async function cipher(code){
+  const hash=async s=>new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(s+code)))
+  const address=Array.from((await hash('wb3-address')).slice(0,16),v=>v.toString(16).padStart(2,'0')).join('')
+  const key=await crypto.subtle.importKey('raw',await hash('wb3-key'),'AES-GCM',false,['encrypt','decrypt'])
+  return {address,async seal(data){
+    const iv=crypto.getRandomValues(new Uint8Array(12))
+    const result=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(data)))
+    const bytes=new Uint8Array(result.byteLength+12);bytes.set(iv);bytes.set(new Uint8Array(result),12)
+    return bytes
+  },async read(bytes){
+    if(bytes.length>64000)throw Error('Oversize')
+    const payload=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12)},key,bytes.subarray(12))
+    return JSON.parse(dec.decode(payload))
+  }}
+}
+function script(name,file){
+  if(window[name])return Promise.resolve()
+  return new Promise((ok,no)=>{
+    const el=document.createElement('script')
+    el.src='https://cdn.jsdelivr.net/npm/'+file;el.onload=ok;el.onerror=no;document.head.append(el)
+  })
+}
 export function linkRoom(code,host,onReady,onOpen,onMessage,onFail){
-  let peer,conn,closed=false,connected=false,last=Date.now(),timer
-  const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('worldbattle-duel-'+code):null
-  const token=crypto.randomUUID()
-  let other=null,local=false
-  const stop=()=>{closed=true;clearInterval(timer);channel?.close();conn?.close();peer?.destroy()}
-  const send=data=>{
-    if(closed)return
-    if(local)channel.postMessage({from:token,to:other,data})
-    else if(conn?.open)conn.send(data)
-  }
+  let peer,client,closed=false,active,last=Date.now(),timer,other,seq=0,box,ready=false
+  const token=crypto.randomUUID(),channels=[],brokers=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt']
+  const stop=()=>{closed=true;clearInterval(timer);peer?.destroy();client?.end(true)}
   const fail=reason=>{if(!closed){stop();onFail(reason)}}
-  const open=()=>{connected=true;last=Date.now();onOpen()}
-  const message=data=>{
-    if(!data||closed)return
-    last=Date.now()
-    if(data.type==='bye')return fail('left')
-    if(data.type!=='ping')onMessage(data)
-  }
-  if(channel){
-    channel.onmessage=({data:m})=>{
-      if(closed||m.from===token||m.to&&m.to!==token)return
-      if(host&&m.hello&&!connected&&!conn){
-        local=true;other=m.from;channel.postMessage({from:token,to:other,accept:true});open()
-      }else if(!host&&m.accept&&!connected){local=true;other=m.from;open()}
-      else if(local&&other===m.from)message(m.data)
+  const signal=()=>{if(host&&!closed&&!ready){ready=true;onReady()}}
+  function add(name,write){
+    const c={name,write,out:Promise.resolve(),incoming:Promise.resolve(),seen:0}
+    channels.push(c)
+    if(name==='relay')signal()
+    if(!host)post(c,{type:'hello'})
+    return c.reader=bytes=>{
+      c.incoming=c.incoming.then(async()=>{
+        if(closed||active&&active!==c)return
+        const msg=await box.read(new Uint8Array(bytes))
+        if(closed||msg.host===host||msg.to&&msg.to!==token||other&&msg.from!==other||msg.n<=c.seen)return
+        const d=msg.data
+        if(!active){
+          if(d.type!==(host?'hello':'welcome'))return
+          active=c;other=msg.from;last=Date.now()
+          if(host)post(c,{type:'welcome'})
+          onOpen()
+        }
+        if(c!==active)return
+        c.seen=msg.n;last=Date.now()
+        if(d.type==='hello'){if(host)post(c,{type:'welcome'});return}
+        if(d.type==='bye')return fail('left')
+        if(!['ping','welcome'].includes(d.type))onMessage(d)
+      }).catch(()=>{})
     }
-    if(!host)channel.postMessage({from:token,hello:true})
   }
-  const attach=c=>{
-    if(closed||connected||conn){c.close();return}
-    conn=c
-    c.on('open',()=>{if(!closed&&!local)open()})
-    c.on('data',d=>{if(!local)message(d)})
-    c.on('close',()=>{if(!local)fail('left')})
-    c.on('error',()=>{if(!local)fail('link')})
+  function post(c,data){
+    const msg={n:++seq,host,from:token,to:other,data,ts:Date.now()}
+    c.out=c.out.then(async()=>{if(!closed||data.type==='bye')c.write(await box.seal(msg))}).catch(()=>{})
   }
-  timer=setInterval(()=>{
-    if(connected){send({type:'ping'});if(Date.now()-last>22000)fail('timeout')}
-    else if(Date.now()-last>(host?600000:35000))fail('timeout')
-  },2500)
-  async function connect(){
+  const send=data=>{if(active&&!closed)post(active,data)}
+  async function relay(){
     try{
-      if(!window.Peer)await new Promise((resolve,reject)=>{
-        const s=document.createElement('script')
-        s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js'
-        s.onload=resolve;s.onerror=reject;document.head.append(s)
-      })
-      if(closed||local)return
-      const id='wb-duel-2-'+code
-      peer=new window.Peer(host?id:undefined,{debug:0})
-      peer.on('open',()=>{if(!closed&&!local){if(host)onReady();else attach(peer.connect(id,{reliable:true,serialization:'json'}))}})
-      peer.on('connection',c=>{if(host)attach(c);else c.close()})
-      peer.on('error',()=>{if(!connected)fail('link')})
-    }catch{if(!closed&&!local)fail('relay')}
+      await script('mqtt','mqtt@5.10.4/dist/mqtt.min.js')
+      if(active||closed||client)return
+      const topic='wb3/'+box.address+'/',side=host?'a':'b'
+      const connect=()=>{
+        if(active||closed||!brokers.length)return
+        const cl=client=window.mqtt.connect(brokers.shift(),{reconnectPeriod:0,connectTimeout:4500,clean:true})
+        cl.on('error',()=>{})
+        cl.on('close',()=>{if(cl===client&&!closed){if(active?.name==='relay')fail('left');else connect()}})
+        cl.on('connect',()=>{
+          cl.subscribe(topic+(host?'b':'a'),{qos:1},err=>{
+            if(err||closed||active)return
+            const read=add('relay',bytes=>cl.publish(topic+side,bytes,{qos:1,retain:false}))
+            cl.on('message',(_,b)=>read(b))
+          })
+        })
+      }
+      connect()
+    }catch{}
   }
-  setTimeout(connect,host?0:450)
-  return {host,send,close(){if(!closed){send({type:'bye'});stop()}}}
+  function attach(c){
+    if(closed||active){c.close();return}
+    let read
+    c.on('open',()=>{
+      if(closed||active){c.close();return}
+      read=add('direct',bytes=>c.send(bytes.buffer))
+    })
+    c.on('data',bytes=>read?.(bytes))
+    c.on('close',()=>{if(read&&active?.name==='direct'&&read===active.reader)fail('left')})
+    c.on('error',()=>{})
+  }
+  async function setup(){
+    box=await cipher(code)
+    if(closed)return
+    setTimeout(()=>{if(!closed&&!active)relay()},host?0:2800)
+    try{
+      await script('Peer','peerjs@1.5.5/dist/peerjs.min.js')
+      if(closed||active)return
+      const id='wb3-'+box.address
+      peer=new window.Peer(host?id:undefined,{debug:0})
+      peer.on('open',()=>{if(closed||active)return;if(host)signal();else attach(peer.connect(id,{reliable:true,serialization:'raw'}))})
+      peer.on('connection',c=>{if(host)attach(c);else c.close()})
+      peer.on('error',()=>{})
+    }catch{}
+  }
+  setup().catch(()=>fail('link'))
+  timer=setInterval(()=>{
+    if(active){send({type:'ping'});if(Date.now()-last>25000)fail('timeout')}
+    else if(Date.now()-last>(host&&ready?600000:33000))fail('timeout')
+    else if(!host)for(const c of channels)post(c,{type:'hello'})
+  },1700)
+  return {host,send,get path(){return active?.name},close(){if(!closed){send({type:'bye'});closed=true;clearInterval(timer);setTimeout(stop,350)}}}
 }

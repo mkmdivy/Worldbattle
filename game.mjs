@@ -54,7 +54,7 @@ function duelMenu(invite=''){
     '<div class="duelPair">'+heroArt(0)+'<strong>VS</strong>'+heroArt(1)+'</div><p class="intro">'+tx('친구에게 초대 링크를 보내세요. 두 사람만 참가하며, 연결되면 바로 시작합니다.','Invite one friend. The duel starts when both players connect.')+'</p>'+
     '<button id="host" class="gold">'+tx('방 만들기','Host game')+' · '+MODES[pref.region][pref.lang]+'</button>'+
     '<div class="joinRow"><input id="code" maxlength="10" autocomplete="off" aria-label="Room code" placeholder="'+tx('방 코드','Room code')+'" value="'+cleanCode(invite)+'"><button class="btn-blue" id="enter">'+tx('참가','Join')+'</button></div>'+
-    '<p class="instruction">'+tx('방장이 선택한 전장에서 1배속으로 진행됩니다. 두 분 모두 게임 화면을 열어 두세요. 직접 연결 시 상대에게 네트워크 주소가 보일 수 있으니 아는 분과만 공유하세요.','The host chooses the map. Keep both tabs open at 1×. Direct connections may reveal network addresses. Invite trusted friends only.')+'</p>')
+    '<p class="instruction">'+tx('방장이 선택한 전장에서 1배속으로 진행됩니다. 두 분 모두 게임 화면을 열어 두세요. 직접 연결이 어려우면 암호화된 중계를 시도합니다. 직접 연결 시 상대에게 네트워크 주소가 보일 수 있으니 아는 분과만 공유하세요.','The host chooses the map. Keep both tabs open at 1×. An encrypted relay supports fallback. Direct connections may reveal network addresses. Invite trusted friends only.')+'</p>')
   bind('host',()=>connectRoom(roomCode(),true))
   bind('enter',()=>{const c=cleanCode($('code').value);if(c.length!==10)return notify(tx('코드 10자리를 확인해 주세요.','Enter the 10-character code.'));connectRoom(c,false)})
   $('code').onkeydown=e=>{if(e.key==='Enter')$('enter').click()}
@@ -89,7 +89,7 @@ function beginDuel(){
   broadcast(true)
 }
 function broadcast(force=false){
-  if(!room?.host||!G?.duel||(!force&&performance.now()-lastPacket<95))return
+  if(!room?.host||!G?.duel||(!force&&performance.now()-lastPacket<(room.path==='relay'?250:95)))return
   lastPacket=performance.now()
   room.send(duelFrame(G,events.splice(0)))
 }
