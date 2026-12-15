@@ -6,11 +6,17 @@
 
 ## 플레이
 
-- 세계전은 238칸, 최대 15분입니다. 지역 전장 6개는 최대 7분입니다. 봇 1~3명과 플레이하거나 관전 중 다음 판에 참가하세요.
-- 노란 점선이 있는 땅을 누르면 인접한 병력이 출정합니다. 한 부대만 보내려면 드래그하세요. 자동 모드에서도 직접 명령할 수 있습니다.
-- 수도는 처음 60초 동안 보호됩니다. 수도를 잃으면 모든 땅이 넘어갑니다. 전장의 60%를 차지하거나 최후까지 남으면 승리하며, 시간이 끝나면 영토 수로 순위를 정합니다.
+- 세계전은 238칸, 최대 15분입니다. 지역 전장 6개는 최대 7분입니다. 일반전은 2~4진영, 세계 생존전은 12·24진영으로 플레이하거나 관전 중 다음 판에 참가하세요.
+- 아군 도시를 누르면 집결하고, 다른 도시를 누르면 중간 거점을 거쳐 진격합니다. 목표를 다시 누르거나 ×를 누르면 다음 출정을 중단합니다. 한 부대만 보내려면 드래그하세요. 자동 모드에서도 직접 명령할 수 있습니다.
+- 수도는 처음 60초 동안 보호됩니다. 수도를 잃으면 모든 땅이 넘어갑니다. 일반전에서 전장의 60%를 차지하거나 최후까지 남으면 승리하며, 시간이 끝나면 영토 수로 순위를 정합니다.
 - 금광은 수입을 늘리고 요새는 방어력을 높입니다. 궁수탑과 수도는 병력이 10명 이상일 때 두 칸 이내의 전투를 지원합니다. 전투는 병력 수와 특성, 강화, 소폭의 무작위 변수로 판정합니다.
 - 마지막 20% 시간에는 생산과 행군이 빨라집니다. 우승하면 다음 판에 병력 생산 두 배 또는 출발지 지정을 선택할 수 있습니다.
+
+## 전술과 보물 쟁탈전
+
+- 전술 상점에서 보급, 강행군, 철벽 수비, 진격의 깃발, 총동원 효과를 반복 구매할 수 있습니다. 왕실 명성은 이번 판 내내 누적되며 첫 구매는 100골드, 이후 35골드씩 가격이 올라갑니다.
+- 임무는 자동으로 바뀌며 달성 시 즉시 골드를 받습니다. 명령은 일반전과 친구 대전에서 동일하게 작동합니다.
+- 싱글 플레이 보물 쟁탈전은 6분입니다. 45초마다 보물 도시가 바뀝니다. 보물 패널을 누르면 그 도시로 이동 명령을 내립니다. 누적 90초를 보유하거나 최후까지 살아남으면 이깁니다. 제한 시간이 끝나면 생존자 중 보유 시간이 가장 긴 진영이 승리합니다.
 
 ## Development
 
@@ -34,7 +40,7 @@ Battle audio uses two English voice actors and a bank of short effects. See [cre
 
 Capture distinct tiles manually within 4.2 seconds. At 3, 5 and 8 the window drops to 3.25, 2.45 and 1.65 seconds respectively. Automatic orders and recaptures of the same tile in the same chain do not advance the count. The second capture adds one troop, the third adds two and later captures add three. At 3, 5 and 8 captures, collect 6, 12 and 20 extra gold respectively. Each milestone also grants six seconds of 50% faster movement for newly dispatched manual squads. The bonuses apply identically to both seats of a friend duel.
 
-While a manually ordered squad is moving, tap a teal dotted tile to queue one more destination. Tap the reservation again to cancel. Survivors only continue if they win and can leave at least one defender behind. The queued order retains the chosen send fraction.
+Tap a faraway target to advance across the map. A bright line marks the route. Troops regroup before unfavorable engagements. Tap friendly land to rally nearby reserves. Tap the target again to cancel future dispatches. Moving squads finish their current march.
 
 ## World royale
 
@@ -44,6 +50,6 @@ Choose Play online → World royale to invite 1 to 23 friends by a single link. 
 
 ## Capital commands
 
-The gold crown tracks home, including on the minimap. Tap the crown panel to recenter. As an enemy approaches the capital, tap the panel or press D to gain 80% extra capital defense for 2 seconds. It recharges in 14 game seconds. Tap the green recommendation or press Q to dispatch the displayed attacking force against the listed defenders. Recommendations respect half orders. Select a friendly tile to take manual control. Red targeting rings mark incoming attacks on your territory, green rings mark outgoing attacks.
+The gold crown tracks home, including on the minimap. Tap the crown panel to recenter. As an enemy approaches the capital, tap the panel or press D to gain 80% extra capital defense for 2 seconds. It recharges in 14 game seconds. Tap the green recommendation or press Q to dispatch the displayed attacking force against the listed defenders. Recommendations respect half orders. Drag a friendly stack to order a single march. Red targeting rings mark incoming attacks on your territory, green rings mark outgoing attacks.
 
 Battle voices now default to the CC0 Fighter announcer. Choose Cast or Local in settings for the commander recordings or installed device voices.

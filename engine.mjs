@@ -1,4 +1,4 @@
-import {active,boost,tickCampaign,spend,clearOrder} from './campaign.mjs?v=atlas2'
+import {nextRelic,tickRelic,active,boost,tickCampaign,spend,clearOrder} from './campaign.mjs?v=atlas2'
 // World Battle. All gameplay is independent of the scene and DOM.
 export const MODES = {
   europe:   ['유럽','Europe',8,[-12,60,25,71]],
@@ -187,11 +187,16 @@ export class Match{
       this.arm[p.home]+=6*(3-held.length)
     }
     this.count();this.updateRegions()
+    if(options.relic&&!this.duel){
+      this.limit=360;this.map.goal=90
+      for(const p of this.players)p.points=0
+      nextRelic(this)
+    }
   }
   get me(){return this.players[this.human]}
   get remaining(){return Math.max(0,this.limit-this.t)}
   get live(){return this.players.filter(p=>p.alive)}
-  get ranks(){return [...this.players].sort((a,b)=>b.lands-a.lands||b.total-a.total||b.took-a.took||a.id-b.id)}
+  get ranks(){return [...this.players].sort((a,b)=>Number(b.alive)-Number(a.alive)||(b.points||0)-(a.points||0)||b.lands-a.lands||b.total-a.total||b.took-a.took||a.id-b.id)}
   count(){
     for(const p of this.players){p.lands=0;p.total=0;p.mines=0;p.towers=0;p.forts=0}
     for(const i of this.map.ids){const p=this.players[this.own[i]];if(!p)continue
@@ -505,7 +510,8 @@ export class Match{
       }
       if(p.objective==null&&!p.plan&&p.next<=this.t&&(this.duel?p.assist:p.id!==this.human||this.auto))this.act(p.id)
     }
-    if(this.live.length===1||this.remaining<=0||this.live.some(p=>p.lands>=this.map.goal)){
+    if(this.relic!=null)tickRelic(this,dt)
+    if(this.live.length===1||this.remaining<=0||this.live.some(p=>(this.relic!=null?p.points:p.lands)>=this.map.goal)){
       this.over=true;this.winner=this.ranks[0].id;this.event('finish',{id:this.winner})
     }
   }
@@ -518,6 +524,11 @@ export class Match{
     if(g.map.ids.some(i=>!(g.arm[i]>=1&&g.arm[i]<=HARD&&Number.isInteger(g.arm[i]))||g.own[i]!==-1&&!g.players[g.own[i]]?.alive))return null
     if(g.marches.some(m=>!m||!Number.isInteger(m.n)||m.n<1||m.n>=HARD||!Number.isFinite(m.k)||!g.players[m.p]?.alive||!g.map.set.has(m.at)||!Array.isArray(m.path)||!m.path.length||m.path.some(i=>!g.map.set.has(i))))return null
     if(g.royale)g.map.goal=g.map.ids.length
+    if(g.relic!=null){
+      if(!g.map.set.has(g.relic)||!Number.isFinite(g.shift))return null
+      g.map.goal=90
+    }
+    for(const p of g.players)if(p.objective!=null&&(!g.map.set.has(p.objective)||!Array.isArray(p.waypoints)||p.waypoints.some(i=>!g.map.set.has(i))))return null
     g.count();g.updateRegions();return g
   }
 }

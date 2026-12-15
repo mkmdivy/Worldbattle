@@ -466,3 +466,82 @@ test('Quick attack cancels stale orders without spending troops, even on a remot
   assert.equal(g.incoming(i,1),n)
   assert.equal(command(g,1,['quick',i,n,def]),0)
 })
+
+const {direct,routeTo,spend,contract,priceOf,powers,advanceOrder,clearOrder}=await import(new URL('campaign.mjs',root))
+test('One destination advances across several hostile tiles, stops and preserves the capital reserve',()=>{
+  const g=match({slots:[0,1]});g.auto=false
+  const p=g.me
+  const i=g.map.ids.find(j=>routeTo(g,0,j).length===4)
+  const path=routeTo(g,0,i)
+  for(const j of g.map.ids)if(g.own[j]===0)g.arm[j]=24
+  for(const j of path.slice(1))g.arm[j]=1
+  assert.ok(direct(g,0,i))
+  assert.ok(g.arm[p.home]>=8)
+  assert.ok(g.marches.every(m=>m.path.at(-1)===path[1]))
+  for(let n=0;n<240&&p.objective!=null;n++)g.step(.08)
+  assert.equal(g.own[i],0)
+  assert.equal(p.objective,undefined)
+})
+test('Friendly rally, cancellation and ownership use the selected seat over the network',()=>{
+  const g=match({duel:true,slots:[0,1]}),p=g.players[1]
+  assert.equal(command(g,1,['direct',-1]),0)
+  assert.equal(command(g,1,['direct',p.home]),1)
+  assert.ok(p.rally&&g.incoming(p.home,1))
+  assert.equal(g.me.objective,undefined)
+  const guest=match({duel:true,slots:[0,1]})
+  assert.ok(receiveFrame(guest,structuredClone(duelFrame(g,[]))))
+  assert.equal(guest.me.objective,p.home)
+  assert.equal(command(g,1,['cancel']),1)
+  assert.equal(p.objective,undefined)
+})
+test('Tactics expire, reject duplicate charges and permit repeat investments beyond research',()=>{
+  const g=match({duel:true,slots:[0,1]}),p=g.players[1]
+  p.level=[4,4,4];p.coins=2500
+  const rate=g.rate(p.home)
+  assert.equal(command(g,1,['power','chest']),1)
+  near(g.rate(p.home),rate*2)
+  assert.equal(command(g,1,['power','chest']),0)
+  assert.equal(command(g,1,['power','bad']),0)
+  assert.equal(p.coins,2380)
+  g.t=29;near(g.rate(p.home),rate)
+  assert.equal(command(g,1,['power','chest']),0)
+  g.t=41;assert.equal(command(g,1,['power','chest']),1)
+  for(let i=0;i<5;i++)assert.ok(spend(g,1,'crown'))
+  assert.equal(priceOf(p,powers[4]),275)
+  assert.equal(p.coins,1410)
+  const restored=Match.restore(w,snapshot(g))
+  assert.equal(restored.players[1].renown,5)
+  assert.equal(restored.players[1].buffs.chest,69)
+})
+test('A full army cannot waste resupply gold and contracts rotate with fresh goals',()=>{
+  const g=match(),p=g.me
+  for(const i of g.map.ids)if(g.own[i]===p.id)g.arm[i]=99
+  assert.ok(!spend(g,0,'supply'))
+  assert.equal(p.coins,40)
+  p.took=3;g.step(.08);assert.equal(p.contracts,1)
+  g.step(.08);assert.equal(p.contracts,2)
+  assert.equal(contract(g,p).value,0)
+})
+test('Relic scoring, rotation and restoring a saved campaign',()=>{
+  const g=match({relic:true}),p=g.me
+  g.auto=false
+  const first=g.relic
+  g.own[first]=0;g.step(.08)
+  near(p.points,.08)
+  g.t=g.shift;g.step(.08)
+  assert.notEqual(g.relic,first)
+  const copy=Match.restore(w,snapshot(g))
+  assert.equal(copy.relic,g.relic)
+  copy.own[g.relic]=0;copy.me.points=89.99
+  copy.step(.08)
+  assert.equal(copy.winner,0)
+  assert.equal(copy.me.points,90)
+})
+test('All seven relic maps resolve within six minutes and preserve valid ownership',()=>{
+  for(const region of Object.keys(MODES)){
+    const g=match({region,relic:true,watch:true})
+    while(!g.over)g.step(.16)
+    assert.ok(g.t<=360&&g.players[g.winner].alive)
+    assert.ok(g.map.ids.every(i=>g.own[i]===-1||g.players[g.own[i]].alive))
+  }
+})

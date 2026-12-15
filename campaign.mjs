@@ -115,3 +115,26 @@ export function tickCampaign(g,p){
     g.event('contract',{id:p.id,i:p.home,gold:job.reward})
   }
 }
+
+// Relic rush. Move the scoring city every 45s. Occupation time survives a change of city.
+export function nextRelic(g){
+  const pool=g.map.ids.filter(i=>i!==g.relic&&!g.capital(i)&&g.map.nb[i].length>=3)
+  const open=pool.filter(i=>g.own[i]===-1)
+  const choices=open.length?open:pool
+  g.relic=choices[Math.floor(g.rng()*choices.length)]??g.map.ids[0]
+  g.shift=g.t+45
+  g.event('relic',{i:g.relic})
+}
+export function tickRelic(g,dt){
+  if(g.t>=g.shift)nextRelic(g)
+  const p=g.players[g.own[g.relic]]
+  if(p){
+    p.points=Math.min(90,(p.points||0)+dt)
+    p.coins+=dt*.8
+  }
+  for(const bot of g.live)if(bot.bot&&bot.objective!==g.relic&&bot.home!==g.relic&&(!bot.targetAt||bot.targetAt<=g.t)){
+    bot.targetAt=g.t+6
+    if(routeTo(g,bot.id,g.relic).length<=5)direct(g,bot.id,g.relic)
+    else clearOrder(bot)
+  }
+}
