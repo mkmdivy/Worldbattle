@@ -19,7 +19,7 @@ Serve the repository root over HTTP with a static host supporting JavaScript mod
 - Run `npm test` with Node 20 or newer. Run `node test/sim.js 3 normal all` for repeatable bot simulations across all seven maps.
 - Optional browser checks use `npm install`, `npx playwright install chromium`, then `npm run test:ui` or `npm run shots`.
 - The existing 0.5° raster and 238-tile board drive map geometry. Origins are weighted by land area using cosine latitude. Small origins share nearby tiles. A separate 0.5% world draw covers five rare nations. City labels are representative and regional maps include border areas.
-- The 32 commander illustrations are shared among origins. Voice lines use installed speech synthesis voices, with text fallback. Local saves and results are stored in this browser under wb_atlas_ keys. The game runs locally against bots.
+- The 32 commander illustrations are shared among origins. The collection uses device voices for local quotes. Local saves and results are stored in this browser under wb_atlas_ keys. The game runs locally against bots.
 - See [art notes](ART.md). The fonts include [Jua](art/OFL-Jua.txt) and [Lilita One](art/OFL-Lilita.txt). Country lines are adapted from the repository's existing dialogue data.
 
 ## Friend duels
@@ -28,7 +28,7 @@ Open [World Battle](https://mkmdivy.github.io/Worldbattle/), choose a map and pr
 
 The host simulates the match. The guest sends commands and receives snapshots. This mode is intended for trusted friends. WebRTC can disclose network addresses to the peer. Keep the invitation private. A room uses PeerJS Cloud for discovery and can fall back to WebSocket messaging through public EMQX or HiveMQ brokers. Room payloads are AES-GCM encrypted with an invite-derived key. Only the duel loads network libraries from jsDelivr. No account or microphone is required. Public services have no availability guarantee. Closing the host page ends the match. No reconnection, public matchmaking or anti-cheat service is included.
 
-Audio consists of synthesized sound effects and contextual device speech. You may adjust the effect and voice levels separately. Speech language availability depends on the device.
+Battle audio uses two English voice actors and a bank of short effects. See [credits](CREDITS.md). Local device speech is optional. You may adjust the effect and voice levels separately. Speech language availability depends on the device.
 
 ## Combo rush
 
