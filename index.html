@@ -10,7 +10,7 @@
   <link rel="preload" href="art/title.webp" as="image">
   <link rel="preload" href="art/cover.webp" media="(min-aspect-ratio: 1/1)" as="image">
   <link rel="preload" href="art/cover-mobile.webp" media="(max-aspect-ratio: 1/1)" as="image">
-  <link rel="stylesheet" href="game.css">
+  <link rel="stylesheet" href="game.css?v=duel3">
 </head>
 <body>
   <main id="stage">
@@ -36,6 +36,7 @@
         <button class="play gold" id="tPlay" disabled>
           <span class="shine"></span><span class="art icons" style="--x:0;--y:0"></span><span id="playText">전장 준비 중</span><i class="glint g3"></i>
         </button>
+        <button id="duel" disabled></button>
         <div class="hub">
           <button id="tCodex" class="slate"><span class="art icons" style="--x:1;--y:0"></span><span>지휘관 도감</span></button>
           <button id="tHistory" class="slate"><span class="art icons" style="--x:3;--y:0"></span><span>전투 기록</span></button>
@@ -68,6 +69,6 @@
     <dialog id="modal"><div class="panel-top"><span id="modalIcon"></span><h2 id="modalTitle"></h2><button class="round close" data-icon="close" id="close" aria-label="닫기"></button></div><div id="content"></div><div id="foot"></div></dialog>
     <div id="notice" role="status" aria-live="polite"></div>
   </main>
-  <script type="module" src="game.mjs"></script>
+  <script type="module" src="game.mjs?v=duel3"></script>
 </body>
 </html>

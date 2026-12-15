@@ -1,0 +1,152 @@
+// The host owns the clock and both armies. Guests send intentions, never game state.
+export function command(g,id,msg){
+  const p=g.players[id]
+  if(!g.duel||g.over||!p?.alive||!Array.isArray(msg))return 0
+  const [op,i,src]=msg
+  if(op==='auto'&&typeof i==='boolean'){p.assist=i;p.next=g.t+.45;return 1}
+  if(op==='half'&&typeof i==='boolean'){p.split=i;return 1}
+  if(!Number.isInteger(i))return 0
+  if(op==='buy')return Number(g.upgrade(id,i))
+  if(!g.map.set.has(i))return 0
+  if(op==='train')return g.recruit(id,i)
+  if(op==='gather')return g.gather(i,id)
+  if(op==='hold'&&g.own[i]===id){p.next=g.t+5;return 1}
+  if(op==='go'&&(src===-1||Number.isInteger(src)&&g.own[src]===id)){
+    const old=g.half
+    try{g.half=!!p.split;return g.launch(i,id,src)}finally{g.half=old}
+  }
+  return 0
+}
+export function duelFrame(g,events){
+  const {players,t,own,arm,marches,frenzy,winner,over,region}=g
+  return {type:'frame',players,t,own,arm,marches,frenzy,winner,over,region,events}
+}
+export function receiveFrame(g,f){
+  if(f.region!==g.region||f.t<g.t||f.t>g.limit||!Number.isFinite(f.t)||!Array.isArray(f.players)||f.players.length!==2||
+    !f.players.every((p,i)=>p.id===i&&p.slot===i&&g.world.cards[p.code]?.hero===p.hero&&g.map.set.has(p.capital)&&(!p.alive||g.map.set.has(p.home))&&p.level?.length===3&&p.level.every(v=>Number.isInteger(v)&&v>=0&&v<=4)&&Number.isFinite(p.coins))||
+    f.own?.length!==g.own.length||f.arm?.length!==g.arm.length||!g.map.ids.every(i=>[-1,0,1].includes(f.own[i])&&Number.isInteger(f.arm[i])&&f.arm[i]>0&&f.arm[i]<=99)||
+    !Array.isArray(f.marches)||!f.marches.every(m=>[0,1].includes(m.p)&&g.map.set.has(m.at)&&m.path?.length&&m.path.every(i=>g.map.set.has(i))&&Number.isInteger(m.n)&&Number.isFinite(m.k))||
+    (f.over&&![0,1].includes(f.winner)))return false
+  for(const k of ['players','t','own','arm','marches','frenzy','winner','over'])g[k]=f[k]
+  g.human=1;g.duel=true;g.queue=false;g.auto=g.me.assist;g.half=g.me.split
+  g.combo=g.me.chain||0;g.lastCapture=g.me.last??-10
+  if(g.own[g.selected]!==1)g.selected=-1
+  g.count();g.updateRegions()
+  return true
+}
+
+// Short-lived 1v1 rooms. Use WebRTC when possible, encrypted MQTT otherwise.
+// Neither discovery address includes the invitation code. No retained messages.
+const enc=new TextEncoder(),dec=new TextDecoder()
+export async function cipher(code){
+  const hash=async s=>new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(s+code)))
+  const address=Array.from((await hash('wb3-address')).slice(0,16),v=>v.toString(16).padStart(2,'0')).join('')
+  const key=await crypto.subtle.importKey('raw',await hash('wb3-key'),'AES-GCM',false,['encrypt','decrypt'])
+  return {address,async seal(data){
+    const iv=crypto.getRandomValues(new Uint8Array(12))
+    const result=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(data)))
+    const bytes=new Uint8Array(result.byteLength+12);bytes.set(iv);bytes.set(new Uint8Array(result),12)
+    return bytes
+  },async read(bytes){
+    if(bytes.length>64000)throw Error('Oversize')
+    const payload=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12)},key,bytes.subarray(12))
+    return JSON.parse(dec.decode(payload))
+  }}
+}
+function script(name,file){
+  if(window[name])return Promise.resolve()
+  return new Promise((ok,no)=>{
+    const el=document.createElement('script')
+    el.src='https://cdn.jsdelivr.net/npm/'+file;el.onload=ok;el.onerror=no;document.head.append(el)
+  })
+}
+export function linkRoom(code,host,onReady,onOpen,onMessage,onFail){
+  let peer,client,closed=false,active,last=Date.now(),timer,other,seq=0,box,ready=false
+  const token=crypto.randomUUID(),channels=[],brokers=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt']
+  const stop=()=>{closed=true;clearInterval(timer);peer?.destroy();client?.end(true)}
+  const fail=reason=>{if(!closed){stop();onFail(reason)}}
+  const signal=()=>{if(host&&!closed&&!ready){ready=true;onReady()}}
+  function add(name,write){
+    const c={name,write,out:Promise.resolve(),incoming:Promise.resolve(),seen:0}
+    channels.push(c)
+    if(name==='relay')signal()
+    if(!host)post(c,{type:'hello'})
+    return c.reader=bytes=>{
+      c.incoming=c.incoming.then(async()=>{
+        if(closed||active&&active!==c)return
+        const msg=await box.read(new Uint8Array(bytes))
+        if(closed||msg.host===host||msg.to&&msg.to!==token||other&&msg.from!==other||msg.n<=c.seen)return
+        const d=msg.data
+        if(!active){
+          if(d.type!==(host?'hello':'welcome'))return
+          active=c;other=msg.from;last=Date.now()
+          if(host)post(c,{type:'welcome'})
+          onOpen()
+        }
+        if(c!==active)return
+        c.seen=msg.n;last=Date.now()
+        if(d.type==='hello'){if(host)post(c,{type:'welcome'});return}
+        if(d.type==='bye')return fail('left')
+        if(!['ping','welcome'].includes(d.type))onMessage(d)
+      }).catch(()=>{})
+    }
+  }
+  function post(c,data){
+    const msg={n:++seq,host,from:token,to:other,data,ts:Date.now()}
+    c.out=c.out.then(async()=>{if(!closed||data.type==='bye')c.write(await box.seal(msg))}).catch(()=>{})
+  }
+  const send=data=>{if(active&&!closed)post(active,data)}
+  async function relay(){
+    try{
+      await script('mqtt','mqtt@5.10.4/dist/mqtt.min.js')
+      if(active||closed||client)return
+      const topic='wb3/'+box.address+'/',side=host?'a':'b'
+      const connect=()=>{
+        if(active||closed||!brokers.length)return
+        const cl=client=window.mqtt.connect(brokers.shift(),{reconnectPeriod:0,connectTimeout:4500,clean:true})
+        cl.on('error',()=>{})
+        cl.on('close',()=>{if(cl===client&&!closed){if(active?.name==='relay')fail('left');else connect()}})
+        cl.on('connect',()=>{
+          cl.subscribe(topic+(host?'b':'a'),{qos:1},err=>{
+            if(err||closed||active)return
+            const read=add('relay',bytes=>cl.publish(topic+side,bytes,{qos:1,retain:false}))
+            cl.on('message',(_,b)=>read(b))
+          })
+        })
+      }
+      connect()
+    }catch{}
+  }
+  function attach(c){
+    if(closed||active){c.close();return}
+    let read
+    c.on('open',()=>{
+      if(closed||active){c.close();return}
+      read=add('direct',bytes=>c.send(bytes.buffer))
+    })
+    c.on('data',bytes=>read?.(bytes))
+    c.on('close',()=>{if(read&&active?.name==='direct'&&read===active.reader)fail('left')})
+    c.on('error',()=>{})
+  }
+  async function setup(){
+    box=await cipher(code)
+    if(closed)return
+    setTimeout(()=>{if(!closed&&!active)relay()},host?0:2800)
+    try{
+      await script('Peer','peerjs@1.5.5/dist/peerjs.min.js')
+      if(closed||active)return
+      const id='wb3-'+box.address
+      peer=new window.Peer(host?id:undefined,{debug:0})
+      peer.on('open',()=>{if(closed||active)return;if(host)signal();else attach(peer.connect(id,{reliable:true,serialization:'raw'}))})
+      peer.on('connection',c=>{if(host)attach(c);else c.close()})
+      peer.on('error',()=>{})
+    }catch{}
+  }
+  setup().catch(()=>fail('link'))
+  timer=setInterval(()=>{
+    if(active){send({type:'ping'});if(Date.now()-last>25000)fail('timeout')}
+    else if(Date.now()-last>(host&&ready?600000:33000))fail('timeout')
+    else if(!host)for(const c of channels)post(c,{type:'hello'})
+  },1700)
+  return {host,send,get path(){return active?.name},close(){if(!closed){send({type:'bye'});closed=true;clearInterval(timer);setTimeout(stop,350)}}}
+}

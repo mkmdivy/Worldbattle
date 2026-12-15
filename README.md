@@ -21,3 +21,11 @@ Serve the repository root over HTTP with a static host supporting JavaScript mod
 - The existing 0.5° raster and 238-tile board drive map geometry. Origins are weighted by land area using cosine latitude. Small origins share nearby tiles. A separate 0.5% world draw covers five rare nations. City labels are representative and regional maps include border areas.
 - The 32 commander illustrations are shared among origins. Voice lines use installed speech synthesis voices, with text fallback. Local saves and results are stored in this browser under wb_atlas_ keys. The game runs locally against bots.
 - See [art notes](ART.md). The fonts include [Jua](art/OFL-Jua.txt) and [Lilita One](art/OFL-Lilita.txt). Country lines are adapted from the repository's existing dialogue data.
+
+## Friend duels
+
+Open [World Battle](https://mkmdivy.github.io/Worldbattle/), choose a map and press 친구와 대전. The host can share the invitation URL or ten-character room code. The other player opens the link and taps 참가. Both players must keep the game open. Duels run at 1× even while viewing upgrades. Both players can request a rematch. Solo saves stay separate.
+
+The host simulates the match. The guest sends commands and receives snapshots. This mode is intended for trusted friends. WebRTC can disclose network addresses to the peer. Keep the invitation private. A room uses PeerJS Cloud for discovery and can fall back to WebSocket messaging through public EMQX or HiveMQ brokers. Room payloads are AES-GCM encrypted with an invite-derived key. Only the duel loads network libraries from jsDelivr. No account or microphone is required. Public services have no availability guarantee. Closing the host page ends the match. No reconnection, public matchmaking or anti-cheat service is included.
+
+Audio consists of synthesized sound effects and contextual device speech. You may adjust the effect and voice levels separately. Speech language availability depends on the device.

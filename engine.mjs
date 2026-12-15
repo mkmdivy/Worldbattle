@@ -133,7 +133,7 @@ export class Match{
     this.arm=world.cells.map(t=>this.map.set.has(t.id)?(t.city===2?5:t.city===1?3:2)+Math.floor(rand()*3):0)
     this.acc=this.arm.map(()=>0);this.cd=this.arm.map(()=>rand()*4)
     this.marches=[];this.t=0;this.nextID=1;this.over=false;this.winner=-1;this.combo=0;this.lastCapture=-10;this.contOwner=[]
-    this.queue=!options.watch;this.half=false;this.auto=true;this.human=options.watch?-1:0;this.frenzy=false;
+    this.duel=!!options.duel;this.queue=!options.watch;this.half=false;this.auto=true;this.human=options.watch?-1:0;this.frenzy=false;
     this.players=[];this.selected=-1
     const seeds=[]
     const first=this.map.set.has(options.spawn)?{i:options.spawn,code:world.cells[options.spawn].code}:lottery(this.map,rand)
@@ -148,7 +148,7 @@ export class Match{
         code=world.cells[i].code
       }
       seeds.push(i)
-      this.players.push({id,slot:slots[id],code,hero:heroOf(code),home:i,capital:i,alive:true,took:0,kills:0,coins:40,level:[0,0,0],next:2.5+rand()*2,upgradeAt:9+rand()*9,boost:id===0&&options.bonus==='double',maxLands:1})
+      this.players.push({id,assist:true,split:false,slot:slots[id],code,hero:heroOf(code),home:i,capital:i,alive:true,took:0,kills:0,coins:40,level:[0,0,0],next:2.5+rand()*2,upgradeAt:9+rand()*9,boost:id===0&&options.bonus==='double',maxLands:1})
       this.own[i]=id;this.arm[i]=18
     }
     // When the capital is an island with one link, take a second tile through its neighbor.
@@ -265,15 +265,20 @@ export class Match{
     if(impact>wall){
       this.arm[i]=Math.max(1,Math.min(HARD,Math.round(m.n*(1-wall/impact))))
       this.own[i]=m.p;this.acc[i]=0;this.players[m.p].took++;this.players[m.p].coins+=this.world.cells[i].city?6:3
-      if(m.p===this.human){this.combo=this.t-this.lastCapture<=3?Math.min(9,this.combo+1):1;this.lastCapture=this.t;this.arm[i]=Math.min(HARD,this.arm[i]+Math.min(5,this.combo-1))}
+      if(this.duel){
+        const p=this.players[m.p]
+        p.chain=this.t-(p.last??-10)<=3?Math.min(9,p.chain+1):1;p.last=this.t
+        this.arm[i]=Math.min(HARD,this.arm[i]+Math.min(5,p.chain-1))
+        if(m.p===this.human){this.combo=p.chain;this.lastCapture=this.t}
+      }else if(m.p===this.human){this.combo=this.t-this.lastCapture<=3?Math.min(9,this.combo+1):1;this.lastCapture=this.t;this.arm[i]=Math.min(HARD,this.arm[i]+Math.min(5,this.combo-1))}
       if(oldCap){
         const loser=this.players[foe];loser.alive=false;loser.home=-1;this.players[m.p].kills++
         for(const k of this.map.ids)if(this.own[k]===foe)this.own[k]=m.p
         this.marches=this.marches.filter(x=>x.p!==foe)
       }
-      this.event('capture',{i,foe,p:m.p,oldCap,before});this.updateRegions()
+      this.event('capture',{i,foe,p:m.p,oldCap,before,at:m.at,sent:m.n,survivors:this.arm[i]});this.updateRegions()
     }else{
-      this.arm[i]=Math.max(1,Math.round(before*(1-impact/wall)));this.event('repel',{i,p:m.p,foe,lost:before-this.arm[i]})
+      this.arm[i]=Math.max(1,Math.round(before*(1-impact/wall)));this.event('repel',{i,p:m.p,foe,at:m.at,sent:m.n,lost:before-this.arm[i]})
     }
   }
   advance(dt){
@@ -308,7 +313,7 @@ export class Match{
     this.event('support',{i,j,id,hit})
   }
   act(id){
-    const p=this.players[id],isUser=id===this.human,d=DIFF.indexOf(this.diff)
+    const p=this.players[id],isUser=this.duel||id===this.human,d=DIFF.indexOf(this.diff)
     p.next=this.t+(isUser?3.9:[4.8,3.8,2.55][d])*(.84+this.rng()*.3)*(this.frenzy?.53:1)
     const candidates=new Set(),back=[]
     for(const i of this.map.ids)if(this.own[i]===id){
@@ -347,11 +352,11 @@ export class Match{
     this.advance(dt);this.count()
     for(const p of this.live){
       p.coins+=dt*this.income(p)
-      if(p.id!==this.human&&this.t>=p.upgradeAt){
+      if(!this.duel&&p.id!==this.human&&this.t>=p.upgradeAt){
         let k=p.level.indexOf(Math.min(...p.level));this.upgrade(p.id,k)
         p.upgradeAt=this.t+10+this.rng()*14
       }
-      if(p.next<=this.t&&(p.id!==this.human||this.auto))this.act(p.id)
+      if(p.next<=this.t&&(this.duel?p.assist:p.id!==this.human||this.auto))this.act(p.id)
     }
     if(this.live.length===1||this.remaining<=0||this.live.some(p=>p.lands>=this.map.goal)){
       this.over=true;this.winner=this.ranks[0].id;this.event('finish',{id:this.winner})
