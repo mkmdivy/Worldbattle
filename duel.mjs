@@ -8,6 +8,7 @@ export function command(g,id,msg){
   if(!Number.isInteger(i))return 0
   if(op==='buy')return Number(g.upgrade(id,i))
   if(!g.map.set.has(i))return 0
+  if(op==='follow'&&Number.isInteger(src)&&g.map.set.has(src))return g.follow(i,id,src)
   if(op==='train')return g.recruit(id,i)
   if(op==='gather')return g.gather(i,id)
   if(op==='hold'&&g.own[i]===id){p.next=g.t+5;return 1}
@@ -23,7 +24,7 @@ export function duelFrame(g,events){
 }
 export function receiveFrame(g,f){
   if(f.region!==g.region||f.t<g.t||f.t>g.limit||!Number.isFinite(f.t)||!Array.isArray(f.players)||f.players.length!==2||
-    !f.players.every((p,i)=>p.id===i&&p.slot===i&&Number.isInteger(p.lands)&&Number.isInteger(p.took)&&Number.isInteger(p.hero)&&(!p.route||Array.isArray(p.route))&&(!p.chain||Number.isInteger(p.chain)&&Number.isFinite(p.last))&&(!p.rushUntil||Number.isFinite(p.rushUntil))&&g.world.cards[p.code]?.hero===p.hero&&g.map.set.has(p.capital)&&(!p.alive||g.map.set.has(p.home))&&p.level?.length===3&&p.level.every(v=>Number.isInteger(v)&&v>=0&&v<=4)&&Number.isFinite(p.coins))||
+    !f.players.every((p,i)=>p.id===i&&p.slot===i&&(!p.plan||g.map.nb[p.plan.source]?.includes(p.plan.target))&&Number.isInteger(p.lands)&&Number.isInteger(p.took)&&Number.isInteger(p.hero)&&(!p.route||Array.isArray(p.route))&&(!p.chain||Number.isInteger(p.chain)&&Number.isFinite(p.last))&&(!p.rushUntil||Number.isFinite(p.rushUntil))&&g.world.cards[p.code]?.hero===p.hero&&g.map.set.has(p.capital)&&(!p.alive||g.map.set.has(p.home))&&p.level?.length===3&&p.level.every(v=>Number.isInteger(v)&&v>=0&&v<=4)&&Number.isFinite(p.coins))||
     f.own?.length!==g.own.length||f.arm?.length!==g.arm.length||!g.map.ids.every(i=>[-1,0,1].includes(f.own[i])&&Number.isInteger(f.arm[i])&&f.arm[i]>0&&f.arm[i]<=99)||
     !Array.isArray(f.marches)||!f.marches.every(m=>[0,1].includes(m.p)&&g.map.set.has(m.at)&&m.path?.length&&m.path.every(i=>g.map.set.has(i))&&Number.isInteger(m.n)&&Number.isFinite(m.k))||
     (f.over&&![0,1].includes(f.winner)))return false

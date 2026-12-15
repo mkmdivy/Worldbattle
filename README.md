@@ -33,3 +33,5 @@ Audio consists of synthesized sound effects and contextual device speech. You ma
 ## Combo rush
 
 Capture distinct tiles manually within 4.2 seconds. At 3, 5 and 8 the window drops to 3.25, 2.45 and 1.65 seconds respectively. Automatic orders and recaptures of the same tile in the same chain do not advance the count. The second capture adds one troop, the third adds two and later captures add three. At 3, 5 and 8 captures, collect 6, 12 and 20 extra gold respectively. Each milestone also grants six seconds of 50% faster movement for newly dispatched manual squads. The bonuses apply identically to both seats of a friend duel.
+
+While a manually ordered squad is moving, tap a teal dotted tile to queue one more destination. Tap the reservation again to cancel. Survivors only continue if they win and can leave at least one defender behind. The queued order retains the chosen send fraction.
