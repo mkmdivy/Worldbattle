@@ -1,3 +1,4 @@
+import {linkRoom,command,duelFrame,receiveFrame} from './duel.mjs'
 import {MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs'
 import {BattleMap,preload,TEAM} from './map.mjs'
 
@@ -40,6 +41,109 @@ for(let i=0;i<26;i++){
  const dot=document.createElement('i');dot.style.cssText='--p:'+((i*37+9)%100)+'%;--d:'+(2+i%4)+'px;--a:'+(-i*1.65)+'s;--t:'+(9+i%9)+'s'
  $('motes').append(dot)
 }
+let room=null,events=[],lastPacket=0,localReady=false,remoteReady=false
+const roomCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(10)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')
+const cleanCode=v=>v.toUpperCase().replace(/[^A-Z2-9]/g,'').slice(0,10)
+function disconnect(){
+  const old=room;room=null;old?.close();events=[];lastPacket=0;localReady=remoteReady=false
+  if(location.hash.startsWith('#join='))window.history.replaceState(null,'',location.pathname+location.search)
+}
+function duelMenu(invite=''){
+  disconnect()
+  modal('duel',tx('친구와 1 대 1','Duel a friend'),ico(0),
+    '<div class="duelPair">'+heroArt(0)+'<strong>VS</strong>'+heroArt(1)+'</div><p class="intro">'+tx('친구에게 초대 링크를 보내세요. 두 사람만 참가하며, 연결되면 바로 시작합니다.','Invite one friend. The duel starts when both players connect.')+'</p>'+
+    '<button id="host" class="gold">'+tx('방 만들기','Host game')+' · '+MODES[pref.region][pref.lang]+'</button>'+
+    '<div class="joinRow"><input id="code" maxlength="10" autocomplete="off" aria-label="Room code" placeholder="'+tx('방 코드','Room code')+'" value="'+cleanCode(invite)+'"><button class="btn-blue" id="enter">'+tx('참가','Join')+'</button></div>'+
+    '<p class="instruction">'+tx('방장이 선택한 전장에서 1배속으로 진행됩니다. 두 분 모두 게임 화면을 열어 두세요. 직접 연결 시 상대에게 네트워크 주소가 보일 수 있으니 아는 분과만 공유하세요.','The host chooses the map. Keep both tabs open at 1×. Direct connections may reveal network addresses. Invite trusted friends only.')+'</p>')
+  bind('host',()=>connectRoom(roomCode(),true))
+  bind('enter',()=>{const c=cleanCode($('code').value);if(c.length!==10)return notify(tx('코드 10자리를 확인해 주세요.','Enter the 10-character code.'));connectRoom(c,false)})
+  $('code').onkeydown=e=>{if(e.key==='Enter')$('enter').click()}
+  if(invite)$('enter').focus()
+}
+function connectRoom(code,host){
+  disconnect()
+  const url=location.origin+location.pathname+'#join='+code
+  modal('wait',tx('친구 대전','Online duel'),ico(0),'<div class="duelPair">'+heroArt(0)+'<strong>VS</strong>'+heroArt(1)+'</div><p id="linkState" class="sub">'+tx('연결 중…','Connecting…')+'</p>'+
+    (host?'<div id="invite" hidden><strong>'+code+'</strong><input readonly id="url" aria-label="Invite URL"><div class="joinRow"><button class="btn-blue" id="copyLink">'+tx('링크 복사','Copy link')+'</button><button class="gold" id="shareLink">'+tx('초대하기','Share')+'</button></div></div>':'')+
+    '<p class="instruction">'+tx('연결이 끝날 때까지 이 창을 열어 두세요.','Keep this window open until the connection is ready.')+'</p>')
+  if(host){
+    $('url').value=url;$('url').onclick=()=>$('url').select()
+    bind('copyLink',async()=>{try{await navigator.clipboard.writeText(url);$('copyLink').textContent=tx('복사 완료','Copied')}catch{$('url').select();notify(tx('선택된 링크를 복사하세요.','Copy the selected link.'))}})
+    bind('shareLink',async()=>{if(!navigator.share)return $('copyLink').click();try{await navigator.share({title:'World Battle',url})}catch{}})
+  }
+  room=linkRoom(code,host,()=>{$('invite').hidden=false;$('linkState').textContent=tx('친구를 기다리는 중','Waiting for your friend')},()=>{
+    if(host)beginDuel()
+  },packet,reason=>{
+    room=null
+    if(phase==='result'){if($('rematch'))$('rematch').disabled=true;return}
+    if(phase==='battle')lobby()
+    duelMenu()
+    notify(reason==='left'?tx('상대가 방을 나갔습니다.','Your friend left.'):tx('연결 실패 · 방 코드와 네트워크를 확인해 주세요.','Connection failed. Check the code and network.'))
+  })
+}
+function beginDuel(){
+  localReady=remoteReady=false;events=[]
+  const match=new Match(W,{region:pref.region,slots:[0,1],duel:true})
+  match.queue=false
+  newRound({duel:match})
+  broadcast(true)
+}
+function broadcast(force=false){
+  if(!room?.host||!G?.duel||(!force&&performance.now()-lastPacket<95))return
+  lastPacket=performance.now()
+  room.send(duelFrame(G,events.splice(0)))
+}
+function packet(f){
+  if(!room)return
+  if(f.type==='again'&&phase==='result'){
+    remoteReady=true
+    if(localReady&&room.host)beginDuel()
+    else if($('rematch'))$('rematch').textContent=tx('다시 대결!','Rematch!')
+    return
+  }
+  if(room.host){
+    if(f.type==='cmd'&&phase==='battle'&&Array.isArray(f.args)){
+      const n=command(G,1,f.args)
+      room.send({type:'ack',op:f.args[0],n,i:f.args[1]})
+      broadcast(true)
+    }
+    return
+  }
+  if(f.type==='ack'&&phase==='battle'){
+    if(f.n&&['go','gather'].includes(f.op)&&G.map.set.has(f.i))sent(f.i,f.n)
+    if(!f.n)message(tx('명령 실패 · 병력과 골드를 확인하세요.','Order failed. Check troops and gold.'))
+    return
+  }
+  if(f.type!=='frame'||!Object.hasOwn(MODES,f.region))return
+  const fresh=phase==='lobby'||phase==='result'
+  if(fresh&&(f.over||phase==='result'&&!localReady))return
+  const g=fresh?new Match(W,{duel:true,region:f.region,slots:[0,1]}):G
+  if(!g?.duel||!receiveFrame(g,f))return
+  if(fresh){localReady=remoteReady=false;newRound({duel:g})}
+  if(Array.isArray(f.events))for(const e of f.events){
+    if(!e||!['capture','support','repel','frenzy'].includes(e.type))continue
+    if(e.type!=='frenzy'&&(!g.map.set.has(e.i)||e.type==='support'&&!g.map.set.has(e.j)))continue
+    if(e.type==='capture'&&![0,1,-1].includes(e.foe))continue
+    onEvent(e)
+  }
+  if(g.over)result()
+  else if(popup==='upgrades'&&f.players[1].level.join()!==$('content').dataset.levels)upgrades()
+}
+function remote(...args){
+  if(!room||room.host||!G?.duel)return false
+  room.send({type:'cmd',args});return true
+}
+function duelResult(){
+  phase='result';endAt=0;paused=true
+  const won=G.winner===G.human
+  modal('result',won?tx('승리!','Victory!'):tx('패배','Defeat'),ico(3),
+    '<div class="result">'+heroArt(G.ranks[0].hero)+'<h3>'+esc(W.cards[G.ranks[0].code].name[pref.lang])+tx('의 승리!',' wins!')+'</h3></div>'+stats([[fmt(G.t),tx('시간','Time')],[G.me.took,tx('점령','Captures')],[G.me.maxLands,tx('최대 영토','Peak lands')]]),
+    '<button id="homeD" class="btn-dark">'+tx('나가기','Leave')+'</button><button id="rematch" class="gold">'+tx('재대결','Rematch')+'</button>')
+  bind('homeD',lobby)
+  bind('rematch',()=>{if(!room)return;localReady=true;room.send({type:'again'});$('rematch').textContent=tx('응답 대기 중','Waiting');if(room.host&&remoteReady)beginDuel()})
+  effect(won?'crown':'hit')
+}
+
 function notify(text){
   if($('modal').open){
     let el=$('localFeedback')
@@ -54,6 +158,7 @@ function message(text,time=2400){
 }
 function hint(text,timeout=4300){$('prompt').textContent=text;tipUntil=performance.now()+timeout}
 function save(){
+  if(G?.duel)return
   if(!G||G.over||phase!=='battle')return
   const snapshot=G.snapshot()
   if(!store('save',snapshot)&&!saveError){saveError=true;notify(tx('이 브라우저에서 자동 저장을 사용할 수 없습니다.','Local saves are unavailable.'))}
@@ -94,6 +199,9 @@ function syncLobby(){
   $('arenaMeta').textContent=names()[DIFF.indexOf(pref.difficulty)]+' · '+(pref.region==='world'?15:7)+tx('분',' min')
   $('playText').textContent=!booted?tx('전장 준비 중','Loading'):pref.watch?tx('관전 시작','Spectate'):tx('전투 시작','Play')
   $('tPlay').disabled=!booted
+  $('duel').disabled=!booted
+  $('duel').innerHTML=heroArt(1)+tx('친구와 대전','Duel a friend')+'<small>1 vs 1</small>'
+  $('speed').disabled=!!G?.duel
   $('tCodex').lastElementChild.textContent=tx('지휘관 도감','Heroes')
   $('tHistory').lastElementChild.textContent=tx('전투 기록','Records')
   $('tSound').innerHTML=icon(pref.sound?'sound':'muted')
@@ -114,7 +222,7 @@ function modal(id,title,im,body,foot='',wide=false){
   if(!dlg.open){rollback=document.activeElement;dlg.showModal()}
   $('content').scrollTop=0
   $('notice').textContent=''
-  if(phase==='battle')paused=true
+  if(phase==='battle'&&!G.duel)paused=true
 }
 function hide(clear=true){
   popup='';if($('modal').open)$('modal').close()
@@ -122,6 +230,7 @@ function hide(clear=true){
   if(phase==='lobby'&&rollback?.isConnected)rollback.focus({preventScroll:true})
 }
 function closePopup(){
+  if(popup==='wait'||popup==='duel')disconnect()
   if(popup==='result')return
   if(popup==='rules'&&languageReturn==='pause'){languageReturn=null;showSettings(true);return}
   hide()
@@ -176,12 +285,12 @@ function soundToggle(){
 function showSettings(battle=false){
   const setting=(key,title)=>'<div class="setting"><strong>'+title+'</strong><button class="pill '+(pref[key]?'on':'')+'" aria-pressed="'+pref[key]+'" data-opt="'+key+'">'+(pref[key]?tx('켜짐','On'):tx('꺼짐','Off'))+'</button></div>'
   const row=(s,k,items,values,selected)=>'<div class="setting"><strong>'+s+'</strong><div class="seg">'+items.map((v,i)=>'<button data-'+k+'="'+values[i]+'" class="'+(selected===values[i]?'on':'')+'">'+v+'</button>').join('')+'</div></div>'
-  let html=row(tx('언어','Language'),'lang',['한국어','English'],[0,1],pref.lang)+row(tx('게임 속도','Speed'),'speed',['1×','2×','4×'],[1,2,4],pref.speed)
+  let html=row(tx('언어','Language'),'lang',['한국어','English'],[0,1],pref.lang)+(G?.duel?'<p class="sub">'+tx('친구 대전 진행 중 · 1배속','Duel in progress · 1×')+'</p>':row(tx('게임 속도','Speed'),'speed',['1×','2×','4×'],[1,2,4],pref.speed))
     +setting('sound',tx('효과음','Sound effects'))+setting('speech',tx('지휘관 음성','Commander voices'))+setting('motion',tx('화면 효과','Motion effects'))+setting('labels',tx('도시 이름','City names'))
     +'<div class="setting"><strong>'+tx('도움말','Help')+'</strong><button class="pill" id="settingsHelp">'+tx('게임 방법','How to play')+'</button></div>'
     +'<p class="instruction">'+tx('소리를 켜면 기기에 설치된 언어로 지휘관 대사를 재생합니다.','Commander voices use speech languages installed on your device.')+'</p>'
   if(!battle)html+='<p class="minor">World Battle · <a href="https://github.com/mkmdivy/Worldbattle" target="_blank" rel="noopener">GitHub</a> · Natural Earth · <a href="art/OFL-Jua.txt" target="_blank">Jua</a> / <a href="art/OFL-Lilita.txt" target="_blank">Lilita One</a></p>'
-  modal(battle?'pause':'settings',battle?tx('일시정지','Paused'):tx('설정','Settings'),battle?ico(14):ico(6),html,(battle?'<button id="leave" class="btn-dark">'+tx('저장 후 나가기','Save & exit')+'</button>':'')+'<button class="gold" id="resume">'+(battle?tx('계속하기','Resume'):tx('확인','Done'))+'</button>')
+  modal(battle?'pause':'settings',battle?(G.duel?tx('대전 설정','Duel settings'):tx('일시정지','Paused')):tx('설정','Settings'),battle?ico(14):ico(6),html,(battle?'<button id="leave" class="btn-dark">'+(G.duel?tx('대전 종료','Leave duel'):tx('저장 후 나가기','Save & exit'))+'</button>':'')+'<button class="gold" id="resume">'+(battle?tx('계속하기','Resume'):tx('확인','Done'))+'</button>')
   const update=()=>{savePref();syncLobby();if(battle)hud(true);showSettings(battle)}
   onMany('lang',v=>{pref.lang=+v;update()});onMany('speed',v=>{pref.speed=+v;update()})
   onMany('opt',v=>{if(v==='sound')soundToggle();else pref[v]=!pref[v];update()})
@@ -220,8 +329,9 @@ function upgrades(){
     const price=cost(p,i),lvl=p.level[i]
     return '<div class="upgrade">'+ico(ic)+'<div><h3>'+k+' · Lv.'+lvl+'</h3><small>'+d+'</small><div class="pips">'+[0,1,2,3].map(n=>'<i class="'+(n<lvl?'on':'')+'"></i>').join('')+'</div></div><button class="btn-blue" data-buy="'+i+'" '+(price>p.coins?'disabled':'')+'>'+(lvl>=4?'MAX':ico(4)+price)+'</button></div>'
   }).join('')
-  modal('upgrades',tx('왕국 강화','Upgrades'),ico(7),'<div class="sub">'+tx('보유 골드 ','Gold ')+Math.floor(p.coins)+' · +'+G.income(p).toFixed(1)+tx(' /초',' /s')+'</div>'+items+'<p class="instruction">'+tx('이 화면에서는 전투가 멈춥니다. 강화는 이번 전투 동안 유지됩니다.','Battle pauses here. Upgrades last for this round.')+'</p>','<button class="gold" id="applyUp">'+tx('전장으로','Back to battle')+'</button>')
-  onMany('buy',v=>{if(G.upgrade(p.id,+v)){effect('level');save();hud(true);upgrades()}})
+  modal('upgrades',tx('왕국 강화','Upgrades'),ico(7),'<div class="sub">'+tx('보유 골드 ','Gold ')+Math.floor(p.coins)+' · +'+G.income(p).toFixed(1)+tx(' /초',' /s')+'</div>'+items+'<p class="instruction">'+(G.duel?tx('친구 대전은 강화 중에도 계속됩니다.','The duel continues while upgrading.'):tx('이 화면에서는 전투가 멈춥니다. 강화는 이번 전투 동안 유지됩니다.','Battle pauses here. Upgrades last for this round.'))+'</p>','<button class="gold" id="applyUp">'+tx('전장으로','Back to battle')+'</button>')
+  $('content').dataset.levels=p.level.join()
+  onMany('buy',v=>{if(remote('buy',+v))return;if(G.upgrade(p.id,+v)){effect('level');save();hud(true);upgrades()}})
   bind('applyUp',()=>hide())
 }
 function rankModal(){
@@ -235,12 +345,13 @@ function personal(){
   bind('capitalBtn',()=>{hide();map.home()})
 }
 function lobby(){
+  disconnect()
   hide(false);phase='lobby';paused=true;G=null;map.g=null;map.placing=false;placing=null;endAt=0
   $('lobby').hidden=false;$('match').hidden=true;resume=Match.restore(W,read('save'));syncLobby()
 }
-function newRound({saved=null,spawn=null,bonus=null,watch=pref.watch}={}){
+function newRound({duel=null,saved=null,spawn=null,bonus=null,watch=pref.watch}={}){
   hide(false);phase='battle';paused=false;placing=null;map.placing=false;acc=0;endAt=0;queueBonus=null
-  G=saved||new Match(W,{region:pref.region,diff:pref.difficulty,slots:pref.slots,watch,spawn,bonus})
+  G=duel||saved||new Match(W,{region:pref.region,diff:pref.difficulty,slots:pref.slots,watch,spawn,bonus})
   if(saved){
     Object.assign(pref,{region:G.region,difficulty:G.diff,slots:G.players.map(p=>p.slot),watch:G.human===-1})
     savePref()
@@ -268,6 +379,7 @@ function play(){
   newRound()
 }
 function onEvent(e){
+  if(room?.host&&G.duel&&['capture','repel','support','frenzy'].includes(e.type))events.push(e)
   map.fx(e)
   const me=G.human
   if(e.type==='capture'){
@@ -285,6 +397,7 @@ function onEvent(e){
   else if(e.type==='finish')result()
 }
 function result(){
+  if(G.duel){broadcast(true);duelResult();return}
   phase='result';paused=true;savePref();store('save',null);resume=null
   const w=G.players[G.winner],p=G.me,won=w.id===G.human,c=W.cards[w.code]
   if(p){history.unshift({hero:p.hero,code:p.code,win:won,lands:p.lands,t:G.t,region:G.region});history=history.slice(0,40);store('history',history)}
@@ -316,7 +429,7 @@ function spawnAt(i){
 }
 function order(i,src=-1){
   if(phase==='selection'){if(G.map.set.has(i))spawnAt(i);return}
-  if(!G||paused||G.over)return
+  if(!G||paused||popup||G.over)return
   $('welcome').hidden=true;hint('',0)
   const me=G.human,p=G.me
   if(!G.map.set.has(i)){G.selected=-1;hud(true);return}
@@ -326,11 +439,13 @@ function order(i,src=-1){
   if(G.shield(i)&&G.own[i]!==me){message(tx('수도 보호 중 · ','Capital shield · ')+Math.ceil(GRACE-G.t)+tx('초','s'));return}
   if(from>=0&&G.own[from]===me&&G.reach(from,me).has(i)){
     if(!G.number(from)){message(tx('병력이 2명 이상 필요합니다.','Two troops are needed.'));G.selected=-1;hud(true);return}
+    if(remote('go',i,from))return
     const n=G.launch(i,me,from)
     if(n){sent(i,n);return}
   }
   if(src>=0){message(tx('연결된 내 땅과 국경 너머 한 칸까지 이동할 수 있습니다.','March through friendly land and one tile beyond.'));return}
-  if(G.own[i]===me){G.selected=i;effect();p.next=G.t+5;hud(true);return}
+  if(G.own[i]===me){G.selected=i;remote('hold',i);effect();p.next=G.t+5;hud(true);return}
+  if(remote('go',i,-1))return
   const n=G.launch(i)
   if(n)sent(i,n)
   else{G.selected=-1;const t=W.cells[i];message(t.name[pref.lang]+' · '+specText(t.spec)+' · '+tx('인접한 병력이 필요합니다.','Needs adjacent troops.'),2300);hud(true)}
@@ -342,6 +457,7 @@ function train(){
   const p=G.me;if(!p?.alive||G.over||paused)return
   const i=G.selected>=0&&G.own[G.selected]===p.id?G.selected:p.home
   if(p.coins<18){message(tx('골드 18개가 필요합니다.','You need 18 gold.'));return}
+  if(remote('train',i))return
   const count=G.recruit(p.id,i)
   if(count<=0){message(tx('이 칸은 병력이 가득 찼습니다.','This stack is full.'));return}
   effect('level');message(W.cells[i].name[pref.lang]+tx(' · 병력 +',' · Troops +')+count);map.fx({i,type:'recruit',count});hud(true);save()
@@ -354,7 +470,7 @@ function hud(force=false){
   $('clock').textContent=fmt(Math.ceil(G.remaining));$('timer').classList.toggle('hot',G.frenzy)
   $('goal').textContent=(live?p.lands:G.ranks[0].lands)+' / '+G.map.goal+tx('칸',' tiles')
   $('race').firstElementChild.style.width=Math.min(100,(live?p.lands:G.ranks[0].lands)/G.map.goal*100)+'%'
-  $('speed').textContent=pref.speed+'×'
+  $('speed').textContent=G.duel?'1:1':pref.speed+'×'
   set('scoreboard',G.players.map(a=>'<button class="faction '+(!a.alive?'out ':'')+(a.id===G.human?'mine':'')+'" style="--c:'+TEAM[a.slot]+'" data-faction="'+a.id+'" title="'+esc(W.cards[a.code].name[pref.lang])+'"><span class="coat">'+heroArt(a.hero)+'</span><span><small>'+esc(a.id===G.human?tx('나','You'):W.cards[a.code].name[pref.lang])+'</small><strong>'+a.lands+'</strong></span></button>').join(''))
   if(!live){
     set('spectator','<span>'+tx('관전 중','Spectating')+'</span><button class="btn-blue" id="join">'+(G.queue?tx('다음 판 참가 ✓','Queued ✓'):tx('다음 판 참가','Join next round'))+'</button>')
@@ -366,7 +482,7 @@ function hud(force=false){
     const t=W.cells[sel],tag=G.capital(sel)?tx('수도','Capital'):specText(t.spec)
     const detail=G.shield(sel)?tx('보호 ','Shield ')+Math.ceil(GRACE-G.t)+'s':roleText(t.spec)
     set('inspect','<span><strong>'+esc(t.name[pref.lang])+'</strong> · '+G.arm[sel]+'</span><small>'+tag+'</small><small class="detail-text">'+detail+'</small><button class="take" id="gatherB">'+tx('모으기','Gather')+'</button><button class="dismiss" id="selX" aria-label="'+tx('선택 취소','Deselect')+'">'+icon('close')+'</button>')
-    bind('gatherB',()=>{const n=G.gather(sel);if(n)sent(sel,n);else message(tx('모을 수 있는 병력이 없습니다.','No troops available to gather.'))})
+    bind('gatherB',()=>{if(remote('gather',sel))return;const n=G.gather(sel);if(n)sent(sel,n);else message(tx('모을 수 있는 병력이 없습니다.','No troops available to gather.'))})
     bind('selX',()=>{G.selected=-1;hud()})
   }
   const button=(key,sprite,title,detail,cls='')=>{
@@ -381,9 +497,10 @@ function hud(force=false){
 }
 function frame(now){
   const dt=Math.max(0,Math.min(.4,(now-lastTime)/1000));lastTime=now
-  if(phase==='battle'&&G&&!paused&&now>=readyAt){
-    acc+=dt*pref.speed
+  if(phase==='battle'&&G&&!paused&&now>=readyAt&&(!G.duel||room?.host)){
+    acc+=dt*(G.duel?1:pref.speed)
     while(acc>=.08&& !G.over){G.step(.08);acc-=.08}
+    if(G.duel&&!G.over)broadcast()
     if(now-lastSaved>4200){lastSaved=now;save()}
   }
   if(phase==='result'&&endAt){
@@ -406,13 +523,14 @@ function frame(now){
   requestAnimationFrame(frame)
 }
 function setup(){
+  bind('duel',()=>duelMenu())
   bind('tPlay',play);bind('tCont',()=>newRound({saved:resume}));bind('arena',arena);bind('tRules',()=>rules());bind('tSettings',()=>showSettings());bind('tCodex',codex);bind('tHistory',records);bind('tSound',soundToggle)
   bind('menuB',()=>showSettings(true));bind('zHome',()=>map.home());bind('zFit',()=>map.fit())
   bind('zIn',()=>map.zoom(1.35));bind('zOut',()=>map.zoom(1/1.35))
   bind('speed',()=>{pref.speed=pref.speed===1?2:pref.speed===2?4:1;hud();savePref()})
   bind('scoreboard',rankModal);bind('player',personal);bind('train',train);bind('up',upgrades)
-  bind('autoB',()=>{G.auto=!G.auto;G.me.next=G.t+.45;message(G.auto?tx('자동 전진을 시작합니다.','Auto advance on.'):tx('직접 출정을 지휘합니다.','Manual control on.'));hud();save()})
-  bind('sendB',()=>{G.half=!G.half;message(G.half?tx('절반만 출정합니다.','Send half the garrison.'):tx('한 명을 남기고 모두 출정합니다.','Send all but one defender.'));hud();save()})
+  bind('autoB',()=>{G.auto=!G.auto;G.me.assist=G.auto;remote('auto',G.auto);G.me.next=G.t+.45;message(G.auto?tx('자동 전진을 시작합니다.','Auto advance on.'):tx('직접 출정을 지휘합니다.','Manual control on.'));hud();save()})
+  bind('sendB',()=>{G.half=!G.half;G.me.split=G.half;remote('half',G.half);message(G.half?tx('절반만 출정합니다.','Send half the garrison.'):tx('한 명을 남기고 모두 출정합니다.','Send all but one defender.'));hud();save()})
   document.addEventListener('click',e=>{if(e.target.closest('button:not(:disabled)')&&pref.sound)effect()})
   document.addEventListener('keydown',e=>{
     if($('modal').open||e.repeat)return
@@ -424,7 +542,7 @@ function setup(){
     if(!G.me?.alive)return
     if(key==='1')train();if(key==='2')upgrades();if(key==='a')$('autoB').click();if(key==='3')$('sendB').click();if(key==='g'&&G.selected>=0)$('gatherB')?.click()
   })
-  document.addEventListener('visibilitychange',()=>{if(document.hidden&&phase==='battle'){save();if(!paused)showSettings(true)}})
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&phase==='battle'&&!G.duel){save();if(!paused)showSettings(true)}})
   window.addEventListener('pagehide',save)
 }
 async function boot(){
@@ -434,6 +552,7 @@ async function boot(){
     const [board,grid,voices]=await Promise.all([get('board'),get('map'),get('voices'),preload()])
     W=prepareBoard(board,grid,voices);map=new BattleMap($('board'),W,grid,order)
     resume=Match.restore(W,read('save'));booted=true;setup();syncLobby()
+    if(/^#join=[A-Z2-9]{10}$/.test(location.hash))duelMenu(location.hash.slice(6))
     requestAnimationFrame(frame)
   }catch(err){
     console.error(err);$('fail').hidden=false;$('fail').innerHTML=tx('전장을 준비하지 못했습니다. ','The board could not be loaded. ')+'<button id="retry">'+tx('다시 시도','Retry')+'</button>';bind('retry',()=>location.reload())

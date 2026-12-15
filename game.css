@@ -246,3 +246,17 @@ dialog.wide{width:min(720px,calc(100vw - 28px))}
 .upgrade-action.available:after{content:'';position:absolute;right:-3px;top:-3px;width:9px;height:9px;border-radius:50%;border:2px solid #fff3ac;background:#ff661e;box-shadow:0 1px 3px #15283b}
 .panel-top h2{word-break:keep-all}
 @media(max-width:365px){.panel-top h2{font-size:21px}}
+#duel{background:linear-gradient(#48dfbc,#079b97 52%,#00817e 53%,#076d76);border:3px solid #082e47;border-radius:17px;width:100%;height:clamp(44px,6.6vh,60px);box-shadow:inset 0 2px #c5fffaab,0 4px #062d40,0 7px 10px #09244055;display:flex;align-items:center;justify-content:center;gap:12px;font-size:clamp(19px,2.7vh,26px);text-shadow:0 2px #003d47}
+#duel .art{width:1.55em}#duel small{background:#05385097;border-radius:9px;padding:4px 8px;font-size:.73em;color:#ffefb0}
+.duelPair,.joinRow{display:flex;align-items:center;gap:12px;justify-content:center;margin:15px 0}
+.duelPair .art{width:min(28vw,130px);filter:drop-shadow(0 6px 3px #08163366)}
+.duelPair strong{font:italic 35px Lilita;color:#ffd454;text-shadow:0 3px #7f331e}
+#host{width:100%;margin:16px 0 2px;font-size:22px;min-height:53px}
+#code,#url{min-width:0;width:100%;border:2px solid #0c2641;background:#0d2f50;box-shadow:inset 0 2px #07152566;color:white;padding:13px;border-radius:13px;font:18px var(--ui)}
+#code{text-transform:uppercase;letter-spacing:1px}#url{font:13px system-ui}
+#invite{text-align:center}#invite strong{display:block;color:#ffda64;font:32px Lilita;letter-spacing:3px;margin:12px}
+.joinRow button{min-width:88px;flex-shrink:0;min-height:49px}.joinRow .gold{font-size:20px;flex:1}
+@media(min-aspect-ratio:1/1) and (max-height:700px){#launch{gap:7px;bottom:4vh}#duel{height:39px;font-size:18px}#brand{width:min(37vw,53vh)}}
+@media(min-aspect-ratio:1/1) and (max-height:490px){#duel{height:35px;font-size:16px}#launch{gap:6px;bottom:3vh}#brand{width:44vh}#tCont{left:auto;right:calc(100% + 6px);bottom:49px;transform:none;font-size:12px;white-space:normal;max-width:23vw}}
+@media(max-height:380px) and (min-aspect-ratio:1/1){#brand{width:36vh}#launch{gap:4px}.slate{min-height:29px}}
+@media(max-aspect-ratio:1/1){#launch{bottom:max(3dvh,var(--safe-b));gap:10px}#duel{height:clamp(44px,6dvh,57px)}}
