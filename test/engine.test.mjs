@@ -395,3 +395,30 @@ test('Party compacts waiting seats, locks the roster, and reports the correct de
     assert.deepEqual(sizes,[1,2,3,4,3])
   }finally{room.close();globalThis.window=old}
 })
+test('World renderer reuses a stable board and draws all faction sprites inside the atlas',async()=>{
+  const drawCalls=[]
+  const noop=()=>{}
+  const canvasContext=new Proxy({
+    drawImage(img,...args){if(args.length===8){assert.ok(args[0]>=0&&args[1]>=0&&args[0]+args[2]<=img.width&&args[1]+args[3]<=img.height);drawCalls.push(img)}},
+    createLinearGradient:()=>({addColorStop:noop}),measureText:()=>({width:8})
+  },{get:(o,k)=>o[k]??noop})
+  const canvas=()=>({width:1200,height:800,getContext:()=>canvasContext})
+  globalThis.Path2D=class{moveTo(){}lineTo(){}quadraticCurveTo(){}closePath(){}}
+  globalThis.document={createElement:canvas}
+  try{
+    const {BattleMap,ART}=await import(new URL('map.mjs',root))
+    for(const k of ['kingdoms','captains','legends','units','icons','ground','sea','impact','towns','run'])ART[k]={width:1024,height:1024}
+    const g=match({slots:royaleSlots})
+    const map=Object.assign(Object.create(BattleMap.prototype),{g,world:w,c:canvasContext,canvas:canvas(),mini:canvas(),miniC:canvasContext,cam:{x:360,y:144,s:1.55},fitS:1.55,tiles:new Map(),positions:new Map(),shelf:canvas(),effects:[],lang:0,w:1200,h:800,d:1,motion:true})
+    map.draw(0)
+    const n=drawCalls.length
+    assert.ok(n>0)
+    map.draw(16)
+    assert.equal(drawCalls.length,n)
+    for(const p of g.players)g.marches.push({uid:p.id,p:p.id,at:p.home,path:[g.map.nb[p.home][0]],n:9,k:.5})
+    map.draw(32)
+    assert.ok(drawCalls.includes(ART.run))
+    map.cam={...w.cells[g.me.home],s:6}
+    map.draw(48)
+  }finally{delete globalThis.Path2D;delete globalThis.document}
+})

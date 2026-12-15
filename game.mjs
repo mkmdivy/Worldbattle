@@ -456,7 +456,7 @@ function streak(now){
   const duration=chainWindow(chain)
   const left=chain?Math.max(0,duration-(G.t-p.last)):0
   const rush=Math.max(0,(p.rushUntil||0)-G.t)
-  if(!left&&!rush){el.hidden=true;$('match').classList.remove('rushing');return}
+  if(!left&&!rush){if(el.hidden)return;el.hidden=true;$('match').classList.remove('rushing');return}
   el.hidden=false
   const key=[p.last,chain,!!rush,pref.lang].join(':')
   if(key!==el.dataset.key){
@@ -612,7 +612,7 @@ function hud(force=false){
   const button=(key,sprite,title,detail,cls='')=>{
     set(key,sprite+'<div>'+title+'<small>'+detail+'</small></div>');$(key).className='order '+cls
   }
-  button('train',art('units',p.slot*4),tx('모병','Recruit'),tx('18 골드','18 gold'),p.coins>=18?'':'disabled')
+  button('train',art('units',(p.slot%4)*4),tx('모병','Recruit'),tx('18 골드','18 gold'),p.coins>=18?'':'disabled')
   button('up',ico(7),tx('강화','Upgrade'),'Lv.'+p.level.reduce((a,b)=>a+b,0),'upgrade-action')
   $('up').classList.toggle('available',p.level.some((_,k)=>cost(p,k)<=p.coins))
   button('autoB',ico(0),tx('자동','Auto'),G.auto?'ON':'OFF',G.auto?'active':'')

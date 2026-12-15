@@ -223,7 +223,7 @@ export class BattleMap{
     if(['capture','repel','support','recruit'].includes(e.type))this.effects.push({...e,birth:performance.now()})
   }
   getTile(t,team){
-    const key=t.ground+':'+team+':'+t.id%6
+    const key=t.ground+':'+team+':'+(team<0?t.id%6:0)
     if(this.tiles.has(key))return this.tiles.get(key)
     const c=document.createElement('canvas');c.width=248;c.height=272
     const g=c.getContext('2d');g.scale(12,12);g.translate(10.3333,10.5);g.lineJoin='round'
@@ -238,7 +238,7 @@ export class BattleMap{
     g.fillStyle=grad;g.fillRect(-10,-10,20,20);g.restore()
     g.strokeStyle=team<0?'#5e642e8c':EDGE[team];g.lineWidth=.27;g.stroke(topShape)
     g.strokeStyle=team<0?'#fffbd094':'#fffbea86';g.lineWidth=.23;g.stroke(inside)
-    if(this.tiles.size>=110)this.tiles.delete(this.tiles.keys().next().value)
+    if(this.tiles.size>=120)this.tiles.delete(this.tiles.keys().next().value)
     this.tiles.set(key,c);return c
   }
   draw(now,remainder=0){

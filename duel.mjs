@@ -219,7 +219,7 @@ export function partyRoom(code,host,onReady,onRoster,onMessage,onFail,onDrop){
     peer.on('open',()=>{
       if(closed)return
       if(host){onReady();roster()}
-      else attach(peer.connect(id,{reliable:true,serialization:'json'}))
+      else attach(peer.connect(id,{reliable:true,serialization:'binary'}))
     })
     peer.on('connection',c=>{if(host)attach(c);else c.close()})
     peer.on('error',()=>{if(!locked&&!links.size)fail('link')})
