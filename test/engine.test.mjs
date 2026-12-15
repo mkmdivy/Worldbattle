@@ -218,3 +218,48 @@ test('Room encryption rejects wrong invites and tampered packets',async()=>{
   sealed[18]^=1
   await assert.rejects(b.read(sealed))
 })
+test('Manual captures reward unique tiles, expire, and accelerate only issued marches',()=>{
+  const g=match(),p=g.me
+  const ids=g.map.ids.filter(i=>g.own[i]===-1)
+  g.t=2
+  for(let n=0;n<8;n++){
+    const {chain,bonus,gold}=g.reward({p:0,auto:false},ids[n])
+    assert.equal(chain,n+1)
+    assert.equal(bonus,Math.min(n,3))
+    assert.equal(gold,[0,0,6,0,12,0,0,20][n])
+    assert.deepEqual(g.reward({p:0},ids[n]),{})
+    g.t+=.5
+  }
+  assert.equal(p.best,8);assert.equal(p.coins,78)
+  assert.deepEqual(g.reward({p:0,auto:true},ids[9]),{})
+  const j=g.map.nb[p.home][0]
+  assert.ok(g.move(p.home,j,0,2));assert.ok(g.marches.at(-1).rush)
+  assert.ok(g.move(p.home,j,0,2,true));assert.equal(g.marches.at(-1).rush,false)
+  g.advance(.1);near(g.marches[0].k/g.marches[1].k,1.5)
+  const copy=Match.restore(w,snapshot(g))
+  assert.equal(copy.me.best,8)
+  copy.t+=5;copy.step(.08);assert.equal(copy.combo,0);assert.equal(copy.me.best,8)
+  assert.equal(copy.reward({p:0},ids[0]).chain,1)
+})
+test('Same-tick arrivals combine without double captures or leaving ghost troops',()=>{
+  const g=match()
+  const t=g.map.ids.find(i=>g.own[i]===-1&&g.map.nb[i].length>1)
+  const [a,b]=g.map.nb[t]
+  g.own[a]=g.own[b]=0;g.arm[a]=g.arm[b]=6;g.arm[t]=6
+  const log=[];g.emit=e=>log.push(e)
+  assert.equal(g.move(a,t,0,5),true);assert.equal(g.move(b,t,0,5),true)
+  g.advance(4)
+  assert.equal(g.own[t],0)
+  assert.equal(g.marches.length,0)
+  assert.equal(log.filter(e=>e.type==='capture').length,1)
+  assert.equal(log.at(-1).sent,10)
+})
+test('Online combo and rush belong to the correct participant',()=>{
+  const h=match({slots:[0,1],duel:true}),g=match({slots:[0,1],duel:true})
+  const ids=h.map.ids.filter(i=>h.own[i]===-1)
+  for(const i of ids.slice(0,3))h.reward({p:1},i)
+  assert.equal(h.combo,0)
+  assert.ok(receiveFrame(g,structuredClone(duelFrame(h,[]))))
+  assert.equal(g.me.chain,3);assert.equal(g.me.rushUntil,6)
+  assert.equal(g.combo,3)
+})
