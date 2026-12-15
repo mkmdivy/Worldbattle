@@ -1,7 +1,7 @@
-import {initSound,playFx,duckVoice} from './audio.mjs'
-import {linkRoom,command,duelFrame,receiveFrame} from './duel.mjs'
-import {MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs'
-import {BattleMap,preload,TEAM} from './map.mjs'
+import {initSound,playFx,duckVoice} from './audio.mjs?v=duel3'
+import {linkRoom,command,duelFrame,receiveFrame} from './duel.mjs?v=duel3'
+import {MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs?v=duel3'
+import {BattleMap,preload,TEAM} from './map.mjs?v=duel3'
 
 const $=id=>document.getElementById(id)
 const shapes={
@@ -111,6 +111,8 @@ function packet(f){
     return
   }
   if(f.type==='ack'&&phase==='battle'){
+    if(f.n&&f.op==='train'&&G.map.set.has(f.i)){map.fx({i:f.i,count:f.n,type:'recruit'});effect('level')}
+    if(f.n&&f.op==='buy')effect('level')
     if(f.n&&['go','gather'].includes(f.op)&&G.map.set.has(f.i))sent(f.i,f.n)
     if(!f.n)message(tx('명령 실패 · 병력과 골드를 확인하세요.','Order failed. Check troops and gold.'))
     return
@@ -512,6 +514,7 @@ function hud(force=false){
 }
 function frame(now){
   const dt=Math.max(0,Math.min(.4,(now-lastTime)/1000));lastTime=now
+  if(G?.duel&&phase==='battle'&&popup==='upgrades'&&now-lastUI>=350){lastUI=now;const gold=$('content').querySelector('.sub');if(gold)gold.textContent=tx('보유 골드 ','Gold ')+Math.floor(G.me.coins)+' · +'+G.income(G.me).toFixed(1)+tx(' /초',' /s');document.querySelectorAll('[data-buy]').forEach(b=>b.disabled=cost(G.me,+b.dataset.buy)>G.me.coins)}
   if(phase==='battle'&&G&&!paused&&now>=readyAt&&(!G.duel||room?.host)){
     acc+=dt*(G.duel?1:pref.speed)
     while(acc>=.08&& !G.over){G.step(.08);acc-=.08}

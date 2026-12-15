@@ -208,3 +208,13 @@ test('Private duel keeps both views synchronized and prevents cross-seat moves',
   assert.deepEqual(guest.arm,host.arm)
   assert.equal(guest.winner,host.winner)
 })
+test('Room encryption rejects wrong invites and tampered packets',async()=>{
+  const {cipher}=await import(new URL('duel.mjs',root))
+  const a=await cipher('TESTROOM22'),b=await cipher('TESTROOM22'),c=await cipher('TESTROOM23')
+  const payload={type:'cmd',args:['train',126]}
+  const sealed=await a.seal(payload)
+  assert.deepEqual(await b.read(sealed),payload)
+  await assert.rejects(c.read(sealed))
+  sealed[18]^=1
+  await assert.rejects(b.read(sealed))
+})
