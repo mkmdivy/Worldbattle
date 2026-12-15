@@ -1,12 +1,15 @@
 {
   "name": "world-battle",
   "private": true,
-  "description": "A Risk-style world conquest board game on a hex grid, made for phones",
+  "description": "Real-time world conquest with illustrated commanders, seven maps and mobile controls",
   "scripts": {
-    "board": "node tools/board.js 19",
-    "test": "node test/sim.js 3 && node test/flow.js"
+    "board": "node tools/board.js 10",
+    "test": "node --test test/engine.test.mjs",
+    "sim": "node test/sim.js",
+    "test:ui": "node test/flow.js",
+    "shots": "node test/shots.js"
   },
   "devDependencies": {
-    "playwright": "*"
+    "playwright": "^1.51.0"
   }
 }

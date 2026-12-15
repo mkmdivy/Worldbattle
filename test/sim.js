@@ -1,11 +1,24 @@
-// AI-only real-time games at high speed: every game must end; prints game time
-const {chromium}=require('playwright');const serve=require('./serve');
-(async()=>{const srv=await serve();const b=await chromium.launch();const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
-await p.addInitScript(()=>{try{localStorage.setItem('wb_seen3','1');localStorage.setItem('wb_snd','{"on":false,"music":false}')}catch(e){}});
-await p.goto(srv.url);await p.waitForTimeout(2000);
-for(let k=0;k<+(process.argv[2]||3);k++){
-  const r=await p.evaluate(async(d)=>{const W=window.__wb;W.setSpeed(30);W.setSeats(['ai','ai','ai','ai']);W.setDiff(d[0]);W.setRegion(d[1]);W.start(null,false);
-    const t0=Date.now();await new Promise(res=>{const st=()=>{if(W.G.over||Date.now()-t0>150000)return res();setTimeout(st,250);};st();});
-    const G=W.G;const own=[0,1,2,3].map(q=>{let n=0;for(let i=0;i<G.own.length;i++)if(G.own[i]===q)n++;return n;});return {region:G.region,acts:G.own.filter(o=>o!==-2).length,gameMin:+(G.t/60).toFixed(1),over:G.over,winner:G.winner,own,ms:Date.now()-t0};},[process.argv[3]||'normal',process.argv[4]||'europe']);
-  console.log(JSON.stringify(r));await p.evaluate(()=>{document.getElementById('end').hidden=true;});}
-console.log(errs.slice(0,5));await b.close();srv.close();})();
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
+const {pathToFileURL}=require('node:url')
+const root=path.resolve(__dirname,fs.existsSync(path.join(__dirname,'..','dist','engine.mjs'))?'../dist':'..')
+const load=name=>JSON.parse(fs.readFileSync(path.join(root,'data',name+'.json')))
+async function run(){
+  const {Match,MODES,DIFF,prepareBoard}=await import(pathToFileURL(path.join(root,'engine.mjs')))
+  const world=prepareBoard(load('board'),load('map'),load('voices'))
+  const [, ,n='3',diff='normal',area='world',seed='82']=process.argv
+  let state=Number(seed)
+  const random=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
+  assert.ok(DIFF.includes(diff)&&Number.isInteger(+n)&&+n>0&&Number.isFinite(state))
+  const keys=area==='all'?Object.keys(MODES):[area]
+  for(const region of keys){
+    assert.ok(Object.hasOwn(MODES,region))
+    for(let i=0;i<+n;i++){
+      const g=new Match(world,{watch:true,region,diff},random)
+      let steps=0
+      while(!g.over&&steps++<12000)g.step(.08)
+      assert.ok(g.over&&g.t<=g.limit&&g.winner===g.ranks[0].id)
+      console.log(JSON.stringify({region,diff,seconds:Math.ceil(g.t),winner:g.winner,lands:g.players.map(p=>p.lands),captures:g.players.reduce((n,p)=>p.took+n,0)}))
+    }
+  }
+}
+run().catch(e=>{console.error(e);process.exitCode=1})
