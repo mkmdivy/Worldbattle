@@ -90,7 +90,7 @@ export class Siege{
   s.window=-1
   if(s.ammo===3)s.reload=20
   s.ammo--
-  s.shots.push({a:t.id,b:i,p:0,k:t.kind,force:(perfect?2:1)*(3+Math.floor(t.level/2)),born:s.turn,due:s.turn+3,manual:true,perfect})
+  s.shots.push({a:t.id,b:i,p:0,k:t.kind,force:(perfect?2:1)*(3+Math.floor(t.level/2)),born:s.turn,due:s.turn+3,manual:true,perfect,gift:t.gift})
   return true
  }
  resume(){if(this.s.phase==='learn')this.s.phase='play'}

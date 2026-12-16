@@ -153,16 +153,17 @@ export class Globe{
    c.restore()
   }
   for(const m of g.s.shots){
-   if(g.s.turn<m.born)continue
+   if(m.dot||g.s.turn<m.born)continue
    const a=pos[m.a],b=pos[m.b],f=(g.s.turn-m.born+blend)/(m.due-m.born)
    if(Math.abs(pts[m.a][2]-pts[m.b][2])>180){
     const from=f<.5?a:b,sgn=from[0]<ox?-1:1
     const px=from[0]+sgn*(f<.5?f:1-f)*z*60,py=from[1]-size*.4
     gradient(c,px,py,12,paint(m.p)[0]+'dd');oval(c,px,py,3,3,'#fff8df');continue
    }
-   const arc=(m.k===1?0:m.k===2?1.35:.65)*Math.min(size,Math.hypot(b[0]-a[0],b[1]-a[1])*.34)
+   const arc=m.manual?0:(m.k===1?0:m.k===2?1.35:.65)*Math.min(size,Math.hypot(b[0]-a[0],b[1]-a[1])*.34)
    const at=k=>[a[0]+k*(b[0]-a[0]),a[1]+k*(b[1]-a[1])-size*(.62-.32*k)-arc*Math.sin(k*Math.PI)]
    const [x,y]=at(f),color=palette[[0,4,1][m.k]]
+   if(m.manual){line(c,at(0),at(f),"#ffbc4277",9);line(c,at(0),at(f),"#fff5b0",3);gradient(c,x,y,26,"#ffab43ed")}
    if(m.k===1&&!tiny){line(c,at(0),at(f),"#aa55ff88",6);line(c,at(0),at(f),"#fff0ff",1.6)}
    if(m.k===2&&!tiny){gradient(c,x,y,23,"#ff6c22ff");oval(c,x,y,7,7,"#ffae22")}
    for(let j=0;j<5;j++)line(c,at(Math.max(0,f-j*.04)),at(Math.max(0,f-(j+1)*.04)),color[1]+['ee','bd','99','55','33'][j],Math.max(1,(6-j)*size/110))
@@ -172,6 +173,7 @@ export class Globe{
   if(!tiny)for(const e of this.sparks){
    const f=(now-e.born)/800,[x,y]=pos[e.i],r=size*(.1+.36*f)
    c.save();c.translate(x,y-size*.34);c.globalAlpha=1-f
+   if(e.manual||e.type==="tap"){const q=Math.min(1,f*3);c.globalAlpha=1-q;c.lineWidth=4*(1-q)+1;c.strokeStyle=e.manual?"#fff197":"#fff";c.beginPath();c.arc(0,0,size*(.13+.44*q),0,Math.PI*2);c.stroke();if(e.type==="tap"){c.restore();continue}gradient(c,0,0,size*.58,"#ffdfa6ef");c.globalAlpha=1-f;c.scale(1.35,1.35)}
    if(e.type==="up"||e.type==="take"){c.lineWidth=4*(1-f);c.strokeStyle="#ffe596";c.beginPath();c.ellipse(0,size*(.36-f*.9),size*(.32+.25*f),size*.16,0,0,Math.PI*2);c.stroke()}
    for(let j=0;j<11;j++){const a=j*2.4;c.fillStyle=j%2?'#fff8c7':paint(e.p)[0];c.fillRect(Math.cos(a)*r,Math.sin(a)*r+f*f*19,3,3)}
    if(e.p===0){c.textAlign='center';c.font='bold 18px system-ui';c.fillStyle='#fff4a8';c.strokeStyle='#112037';c.lineWidth=3;c.strokeText(e.text,0,-f*43);c.fillText(e.text,0,-f*43)}

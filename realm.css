@@ -178,3 +178,26 @@ html[lang=ko] #paths small{font-size:12px}
  #paths button{padding:3px 1px;gap:1px}
  #numbers{font-size:12px}#desc{max-width:32%}
 }
+#ammo{position:absolute;top:66px;right:12px;background:#081d34e8;border:1px solid #ffc76f66;padding:6px 11px;color:#ffda80;font-size:16px;border-radius:20px;pointer-events:none}
+#ammo.ready{color:#291503;background:#ffcf56;box-shadow:0 0 18px #ffa72b99}
+#forge{float:right;color:#122541;background:#ffd06a;padding:6px 9px;border-radius:8px;margin-left:4px}
+.mod{display:grid;text-align:left;gap:6px;width:100%;margin-top:16px;padding:16px;border-radius:14px;background:linear-gradient(110deg,#3b3350,#172d47);border:1px solid #fbd38399}
+.mod+.mod{background:linear-gradient(110deg,#154557,#172d47);border-color:#65d5e799}
+.mod strong{color:#ffdc84;font-size:22px}
+.mod+.mod strong{color:#8ce3ff}
+.mod span{font:500 15px/1.5 system-ui;color:#f5f8fe}
+@media(max-width:650px){#ammo{top:55px;right:8px;font-size:13px;padding:5px 8px}#owner{max-width:65vw}html[lang=ko] #forge{font-size:11px}}
+@media(max-height:540px) and (orientation:landscape){#ammo{top:4px}#nav{top:55%;bottom:auto}}
+#fireNow{min-width:132px;padding:8px 12px;font-size:19px}
+#action:has(#fireNow:not([hidden])) #act{background:#1d4665;color:white;box-shadow:none;border:1px solid #6ea3bf;padding:7px 10px;font-size:16px;min-width:132px}
+#action{gap:5px}
+@media(max-width:820px) and (orientation:portrait){
+ #panel{min-height:140px}
+ #action:has(#fireNow:not([hidden])){min-width:104px}
+ #fireNow,#action:has(#fireNow:not([hidden])) #act{min-width:104px;font-size:16px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #action{grid-template-columns:1fr 1fr}
+ #action small{grid-column:span 2}
+ #fireNow,#action:has(#fireNow:not([hidden])) #act{min-width:78px;font-size:14px}
+}

@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#09182e"><title>Tower Atlas</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230d2240' rx='6'/%3E%3Cpath fill='%23ffcb4e' d='M4 8h4v4h5V7h6v5h5V8h4v8h-2v8H6v-8H4Z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="realm.css?v=3"></head><body>
+<link rel="stylesheet" href="realm.css?v=4"></head><body>
 <div id="lobby">
 <canvas id="vista"></canvas>
 <div id="brand"><div class="seal"><i></i><svg viewBox="0 0 52 38" fill="currentColor"><path d="M3 7l12 10L26 1l11 16L49 7l-6 21H9zM10 31h32v3H10z"/><path d="M26 10l5 8-5 7-5-7z" fill="#152744"/></svg><i></i></div><h1>Tower Atlas</h1><p id="kicker"></p></div>
@@ -23,13 +23,13 @@
 <header><button id="back" class="round">☰</button><strong id="bank"></strong><small id="gain"></small><b id="score"></b><button class="round" id="speed">1×</button><button class="round" id="pause">II</button></header>
 <div id="field"><canvas id="board"></canvas><div id="ranking"></div><div id="note"></div>
 <div id="nav"><button id="more">+</button><button id="less">−</button><button id="home">⌂</button><button id="all">◎</button></div>
-<button id="front" hidden></button><div id="overview"></div></div>
+<button id="front" hidden></button><div id="ammo"></div><div id="overview"></div></div>
 <footer><div id="panel">
-<canvas id="portrait"></canvas><div id="desc"><div id="owner"></div><h2 id="name"></h2><div id="numbers"></div></div>
-<div id="paths"><button></button><button></button><button></button></div><div id="action"><button class="gold" id="act"></button><small id="preview"></small></div>
+<canvas id="portrait"></canvas><div id="desc"><button id="forge" hidden></button><div id="owner"></div><h2 id="name"></h2><div id="numbers"></div></div>
+<div id="paths"><button></button><button></button><button></button></div><div id="action"><button id="fireNow" class="gold"></button><button class="gold" id="act"></button><small id="preview"></small></div>
 </div><button id="continue" hidden></button></footer>
 </div>
 <div id="prefs"><button class="round" id="sound"><svg viewBox="0 0 24 24" width="21" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="waves"/></svg></button><button class="round" id="language">한</button><button class="round" id="help">?</button></div>
 <dialog><button class="round" id="close">×</button><div id="dialogBody"></div></dialog>
-<script type="module" src="play.mjs?release=3"></script>
+<script type="module" src="play.mjs?release=4"></script>
 </body></html>

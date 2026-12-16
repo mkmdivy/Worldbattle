@@ -71,3 +71,38 @@ test('legacy saves can upgrade',()=>{
  const loaded=new Siege(map,0,0,g.s)
  assert.deepEqual(loaded.tiles[0].ranks,[1,1,1])
 })
+test('manual hit, follow-up, ammo, recharge and phase lock',()=>{
+ const g=new Siege(map),i=g.targets(g.tiles[0])[0]
+ assert.ok(!g.strike(0));assert.ok(g.strike(i))
+ for(let j=0;j<3;j++)g.tick()
+ assert.ok(g.strike(i));assert.equal(g.s.shots.at(-1).force,6)
+ assert.ok(g.strike(i));assert.equal(g.s.shots.at(-1).force,3)
+ assert.ok(!g.strike(i))
+ for(let j=0;j<17;j++){g.resume();g.tick()}
+ assert.equal(g.s.ammo,1)
+ g.s.phase='learn';assert.ok(!g.strike(i))
+})
+for(const [kind,key] of [[0,'bounce'],[0,'burst'],[1,'lens'],[1,'ice'],[2,'finish'],[2,'burn']])test(key,()=>{
+ const g=new Siege(map,0,kind),t=g.tiles[0];g.ps[0].gold=500
+ assert.ok(!g.specialize(0,key));g.promote(0);assert.ok(g.specialize(0,key));assert.ok(!g.specialize(0,key))
+ const i=g.targets(t)[0],u=g.tiles[i]
+ g.focus(i);t.cd=0
+ if(key==='ice'||key==='finish'){u.p=1;u.kind=2;u.level=1;u.hp=18;u.cd=3;g.update()}
+ g.tick()
+ const shots=g.s.shots.filter(h=>!h.p)
+ if(key==='burst')assert.equal(shots.length,3)
+ if(key==='lens'){assert.equal(shots.length,1);assert.equal(shots[0].force,16)}
+ while(g.s.turn<shots[0].due)g.tick()
+ if(key==='bounce')assert.ok(g.s.shots.some(h=>h.a===i))
+ if(key==='burn')assert.equal(g.s.shots.filter(h=>h.dot).length,3)
+ if(key==='ice')assert.ok(u.cd>3)
+ if(key==='finish')assert.equal(u.p,0)
+})
+for(const gift of ['loot','breach'])test(gift,()=>{
+ const g=new Siege(map),t=g.tiles[0];g.ps[0].gold=500
+ g.promote(0);g.specialize(0,'bounce');g.promote(0);g.promote(0)
+ assert.ok(g.specialize(0,gift));const gold=g.ps[0].gold
+ g.capture(g.tiles[g.targets(t)[0]],{p:0,gift})
+ if(gift==='loot')assert.equal(g.ps[0].gold,gold+17)
+ else assert.ok(g.s.shots.length>0)
+})

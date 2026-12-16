@@ -1,7 +1,7 @@
-import {sound,unlock} from './sfx.mjs'
-import {Siege,stats,STEP,origins,cost} from './siege.mjs?v=3'
-import {render,palette} from './citadels.mjs?v=3'
-import {houses,paint,Globe,landPath} from './globe.mjs?v=3'
+import {sound,unlock} from './sfx.mjs?v=4'
+import {choice,Siege,stats,STEP,origins,cost} from './siege.mjs?v=4'
+import {render,palette} from './citadels.mjs?v=4'
+import {houses,paint,Globe,landPath} from './globe.mjs?v=4'
 const $=id=>document.getElementById(id)
 const store=(key,data)=>{try{localStorage.setItem('ta1:'+key,JSON.stringify(data))}catch{}}
 const get=key=>{try{return JSON.parse(localStorage.getItem('ta1:'+key))}catch{return null}}
@@ -15,13 +15,34 @@ function audioUI(){
  $('sound').setAttribute('aria-label',audible?tr('Mute','소리 끄기'):tr('Enable sound','소리 켜기'))
 }
 for(const ev of ['pointerdown','keydown','click'])document.addEventListener(ev,()=>{if(audible)unlock()},true)
-document.addEventListener('click',e=>{if(e.target.closest('button')&&!e.target.closest('#sound,#paths,#showcase,#choose'))fx('tap')},true)
+document.addEventListener('click',e=>{if(e.target.closest('button')&&!e.target.closest('#sound,#paths,#showcase,#choose,#fireNow'))fx('tap')},true)
 $('sound').onclick=()=>{audible=!audible;store('audio',audible);if(audible){unlock();fx('take')}audioUI()}
+const mods={
+ burst:['Burst fire','3연발','Three quick hits at half power each.','한 번에 세 발. 한 발마다 공격력의 절반.'],
+ bounce:['Ricochet','도탄','Shots bounce once to a nearby target, even beyond your reach.','맞은 곳에서 이웃 도시로 한 번 튕깁니다. 사거리 밖까지 닿습니다.'],
+ lens:['Focus lens','집광','Focus fire trades all split beams for one double hit.','집중 공격을 걸면 광선이 하나로 모여 두 배 피해를 줍니다.'],
+ ice:['Frost','빙결','Each beam delays the enemy’s next attack by 1.2s.','광선에 맞은 적은 다음 공격이 1.2초 늦어집니다.'],
+ burn:['Wildfire','화공','After impact, deal 3 more damage every 0.8s for three ticks.','적중 후 0.8초마다 3씩, 세 번 더 피해를 줍니다.'],
+ finish:['Coup de grâce','마무리','One direct hit takes any tower at 40% health or less.','체력이 40% 이하인 타워는 한 방에 점령합니다.'],
+ loot:['Spoils','전리품','Earn 12 extra gold when this tower lands the final blow.','이 타워가 마지막 일격을 날리면 금화 12개를 더 얻습니다.'],
+ breach:['Chain reaction','연쇄 폭발','Capture with this tower to hit every adjacent foe for 10.','이 타워로 점령하면 점령지 주변 모든 적에게 10의 피해를 줍니다.']
+}
+const buzz=ms=>{if(!matchMedia('(prefers-reduced-motion: reduce)').matches)navigator.vibrate?.(ms)}
+function forge(){
+ const t=game.tiles[selected],options=choice(t)
+ if(!options||dlg.open)return
+ modal(city(selected)+' · '+tr('Pick one','하나 선택'),options.map(k=>'<button class="mod" data-key="'+k+'"><strong>'+mods[k][lang]+'</strong><span>'+mods[k][lang+2]+'</span></button>').join('')+'<p>'+tr('Free. Permanent until this tower falls.','무료 · 점령당할 때까지 변경할 수 없습니다.')+'</p>')
+ for(const btn of dlg.querySelectorAll('.mod'))btn.onclick=()=>{
+  if(game.specialize(t.id,btn.dataset.key)){buzz(25);save();hud()}
+  dlg.close()
+ }
+}
+$('forge').onclick=forge
 const paths=[...$('paths').children]
 const icons=['M2 19L16 5M8 21L21 8M9 5h7v7M14 8h7v7','M12 1v6m0 10v6M1 12h6m10 0h6M12 3a9 9 0 1 0 .1 0M12 10v4','M12 2L3 6v5q1 7 9 11 8-4 9-11V6Z M12 7v9M8 11h8']
 paths.forEach((b,j)=>{
  b.innerHTML='<strong><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="'+icons[j]+'"/></svg><span></span></strong><small></small><b></b>'
- b.onclick=()=>{if(game.promote(selected,0,j)){save();hud()}}
+ b.onclick=()=>{if(game.promote(selected,0,j)){buzz(20);save();hud();forge()}}
 })
 function skills(t,gold){
  // Preview the next purchase on each path.
@@ -45,7 +66,18 @@ const dlg=document.querySelector('dialog'),save=()=>{if(game)store('game',game.s
 const getData=async name=>{const r=await fetch(name+'.json');if(!r.ok)throw Error(name);return r.json()}
 const [places,coast]=await Promise.all([getData('places'),getData('coast')]).catch(e=>{$('start').textContent='Reload / 새로고침';$('start').disabled=false;$('start').onclick=()=>location.reload();throw e})
 const land=landPath(coast),city=i=>places[i][lang],title=k=>names[k][lang]
-const map=new Globe($('board'),places,land,i=>{selected=i;msg='';hud()})
+const map=new Globe($('board'),places,land,aim)
+function aim(i){
+ selected=i;msg=''
+ const s=game.s
+ if(!paused&&!dlg.open&&game.strike(i)){
+  const perfect=s.shots.at(-1).perfect
+  fx(perfect?'perfect':'strike');buzz(perfect?28:12)
+  map.sparks.push({type:'tap',i,p:0,born:performance.now(),text:''})
+ }else fx('tap')
+ hud()
+}
+$('fireNow').onclick=()=>aim(selected)
 let expiryLoss=0
 let slot=get('game')
 const portrait=(canvas,k,team,stage,big=false)=>{
@@ -97,6 +129,7 @@ $('close').onclick=()=>dlg.close()
 $('language').onclick=()=>{lang=1-lang;store('language',lang);updateLobby();msg='';stamp='';if(game)hud()}
 $('help').onclick=()=>modal(tr('How to play','게임 방법'),[
  tr('Six rivals start with one tower each. Your towers attack nearby targets on their own. A captured site immediately becomes a new tower of your type.','여섯 진영이 타워 한 채씩으로 시작합니다. 주변을 자동으로 공격하고 점령한 자리에 같은 종류의 타워를 세웁니다.'),
+ tr('Tap a target to fire. You have three shots. Tap again within half a second of impact for double damage. Each shot takes two seconds to recharge. Pick a permanent perk at levels 2 and 4.','목표를 누르면 한 발씩 나갑니다. 적중 후 0.5초 안에 다시 쏘면 피해가 두 배입니다. 최대 3발, 2초마다 한 발 충전됩니다. 2레벨과 4레벨에 특성을 선택하세요.'),
  tr('Choose an enemy or a grey tower, then press Focus. Only towers in reach will follow the order. The gold lines show who can attack.','적이나 회색 타워를 고르고 집중 공격을 누르세요. 사거리 안의 아군만 합류합니다. 금색 선은 공격 가능한 경로입니다.'),
  tr('Each tower has three paths with four ranks each. The first boosts damage and adds double shots, extra beams or blasts that hit shared neighbors. Range also speeds up fire. Ramparts restore health every second. All capital upgrades extend reach through friendly land.','세 갈래를 각각 4단계까지 강화할 수 있습니다. 공격 강화는 위력과 함께 연속 사격, 광선 분열, 공통 사거리 안의 인접 지역 폭발 중 하나를 키웁니다. 사거리를 늘리면 발사도 빨라집니다. 성벽은 매초 체력을 회복합니다. 본진은 어떤 강화든 아군 땅을 거쳐 한 칸 더 멀리 공격합니다.'),
  tr('Hold 42 towers, eliminate the other houses, or lead after 10 minutes. Ties go to most captures, then starting order. Losing your last tower ends your run.','42곳 확보, 상대 전멸 또는 10분 뒤 최다 보유 시 승리합니다. 동률이면 누적 점령 수와 시작 순서로 결정합니다. 마지막 타워를 잃으면 패배합니다.'),
@@ -163,13 +196,23 @@ function hud(){
  $('owner').textContent=t.p<0?tr('Neutral','중립'):(mine?tr('Your ','아군 '):city(g.ps[t.p].home)+' · ')+title(t.kind)+(t.home?tr(' · Capital',' · 본진'):'')+'  Lv.'+t.level
  $('name').textContent=city(selected)
  $('numbers').textContent='♥ '+t.hp+'/'+g.max(t)+(mine?'    '+tr('Hit ','공격 ')+d.attack+(d.targets>1?'×'+d.targets:'')+'   '+tr('Reach ','사거리 ') +d.range+' · '+d.delay.toFixed(1)+tr('s','초'):'   '+tr('In range: ','공격 가능 ')+count+tr('','곳'))
+ $('forge').hidden=!mine||over||!choice(t)
+ $('forge').textContent=tr('Pick a perk','특성 선택')
+ if(mine&&t.mod)$('owner').textContent+=' · '+[t.mod,t.gift].filter(Boolean).map(k=>mods[k][lang]).join(' + ')
+ const ready=s.turn<=s.window&&s.ammo>0
+ $('ammo').classList.toggle('ready',ready)
+ $('ammo').hidden=over
+ $('ammo').textContent=(ready?tr('HIT ×2 ','지금 ×2 '):tr('Tap ','직접 사격 '))+'●'.repeat(s.ammo)+'○'.repeat(3-s.ammo)
  $('paths').hidden=!mine||over
  $('action').hidden=mine&&!over
  if(mine&&!over)skills(t,gold)
+ $('fireNow').hidden=over
+ $('fireNow').disabled=paused||s.phase!=='play'||!count||t.ward>0||!s.ammo
+ $('fireNow').textContent=ready?tr('Fire ×2','사격 ×2'):!s.ammo?tr('Reload ','충전 ')+(s.reload/10).toFixed(1):tr('Fire','사격')
  $('act').disabled=!count||t.ward>0
  $('act').textContent=focus?tr('Release','집중 해제'):t.ward>0?tr('Ward ','보호 ')+Math.ceil(t.ward)+'s':count?tr('Focus fire','집중 공격'):tr('Out of reach','사거리 밖')
  $('preview').textContent=focus?tr('Priority target','우선 목표'):tr('On capture: your tower','점령 시 내 타워 생성')
- $('note').textContent=learn?tr('First capture! Choose an upgrade.','첫 점령! 아래에서 강화를 고르세요.'):paused?tr('Paused','일시정지'):performance.now()<expiry?msg:s.time<8&&!me.taken?tr('Towers fire automatically. Tap a target to focus.','자동 공격 중 · 목표를 눌러 집중 공격'):s.focus!=null?tr('Target · ','목표 · ')+city(s.focus):''
+ $('note').textContent=learn?tr('First capture! Choose an upgrade.','첫 점령! 아래에서 강화를 고르세요.'):paused?tr('Paused','일시정지'):performance.now()<expiry?msg:s.time<8&&!me.taken?tr('Tap a grey tower to shoot. Tap again on impact for ×2.','회색 타워를 누르세요. 맞자마자 또 누르면 ×2'):s.focus!=null?tr('Target · ','목표 · ')+city(s.focus):''
  const seconds=Math.max(0,600-Math.floor(s.time))
  $('field').classList.toggle('distant',map.z<4.4)
  $('overview').textContent=(map.z<4.4?tr('World · tap to zoom  ','세계지도 · 눌러서 확대  '):'')+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
@@ -189,13 +232,18 @@ function loop(now){
   elapsed+=dt*speed
   while(elapsed>=STEP){game.tick();elapsed-=STEP}
  }
- for(const [type,i,p,n] of game.events.splice(0)){
-  if(type==='fire'){fx(n);continue}
+ for(const [type,i,p,n,extra] of game.events.splice(0)){
+  if(type==='fire'){sound(n,audible,extra);continue}
+  if(type==='hit'&&extra){
+   loop.update=0
+   buzz(extra===2?32:14)
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('board').animate([{transform:'translate(0)'},{transform:'translate(3px,-3px)'},{transform:'translate(-2px,2px)'},{transform:'translate(0)'}],{duration:125})
+  }
   if(!p)fx(type)
   else if(type==='take'&&n===0)fx('loss')
   else if(type==='hit'&&!game.tiles[i].p)fx('hit')
-  let text=type==='take'?'+'+(n<0?5:9)+' ◆':type==='up'?'Lv.'+game.tiles[i].level:'−'+n
-  map.sparks.push({i,p,born:now,text,type})
+  let text=type==='take'?'+'+extra+' ◆':type==='up'?'Lv.'+game.tiles[i].level:(extra===2?'×2  ':'')+'−'+n
+  map.sparks.push({i,p,born:now,text,type,manual:type==="hit"&&extra})
   if(type==='take'){
    if(!p&&game.s.phase==='learn'){selected=game.ps[0].home;map.center(selected)}
    if(!p&&game.s.time>expiryLoss)message(city(i)+tr(' claimed',' 점령'))
