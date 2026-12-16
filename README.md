@@ -62,7 +62,7 @@ Tap any destination for a campaign order. Swipe anywhere on a touchscreen to mov
 
 ## Daily Blitz
 
-[Today's challenge](https://mkmdivy.github.io/Worldbattle/?v=sprint1#daily) has a 120-second match clock, a UTC date seed and an independent local save. Choose one of three perks before play, at 35 seconds and at 75 seconds. The match clock stops during each draft. Replaying a date reproduces its initial conditions. The challenge ends on elimination, victory or timeout. Progress is local to this browser. The share action offers a result and a link that opens the current UTC challenge.
+[Today's challenge](https://mkmdivy.github.io/Worldbattle/?v=parade1#daily) has a 120-second match clock, a UTC date seed and an independent local save. Choose one of three perks before play, at 35 seconds and at 75 seconds. The match clock stops during each draft. Replaying a date reproduces its initial conditions. The challenge ends on elimination, victory or timeout. Progress is local to this browser. The share action offers a result and a link that opens the current UTC challenge.
 
 Score = 20 × captures + 30 × peak lands + 150 × capitals taken + 40 × longest combo + 50 × completed missions. Medals start at 800, 1800 and 3200. The HUD compares five-second splits against the personal best. There is no global score service.
 
@@ -72,3 +72,9 @@ Score = 20 × captures + 30 × peak lands + 150 × capitals taken + 40 × longes
 2. Repeat play. Add a daily fixed start, three perk choices and personal best comparisons without changing friend matches.
 3. Launch checks. Test restored simulations, score thresholds and all 27 perk combinations. Verify the public daily route, save isolation and share controls.
 4. Before a wider release. Evaluate frame times on physical Android and iOS devices, check touch targets and text wrapping, stress-test full WebRTC rooms on mixed networks and playtest medal thresholds. Treat these as open checks until measured.
+
+## Commander parade
+
+[Preview the parade](https://mkmdivy.github.io/Worldbattle/?v=parade1#parade). All 32 commander types have distinct marching outfits. Some nations share a commander. The collection shows a live formation preview. Land marches display up to five figures when zoomed in. Tactical view keeps the compact troop counts. Disable motion effects to freeze the gait and flag.
+
+Reach a 3, 5 or 8 capture combo to unlock a bronze, silver or gold banner for that commander. The best tier persists locally, including eligible records in the last 40 matches on upgrade. Only the local player's land formation carries the banner. It does not change match stats or networking.

@@ -396,10 +396,10 @@ test('Party compacts waiting seats, locks the roster, and reports the correct de
   }finally{room.close();globalThis.window=old}
 })
 test('World renderer reuses a stable board and draws all faction sprites inside the atlas',async()=>{
-  const drawCalls=[]
+  const drawCalls=[],troops=[]
   const noop=()=>{}
   const canvasContext=new Proxy({
-    drawImage(img,...args){if(args.length===8){assert.ok(args[0]>=0&&args[1]>=0&&args[0]+args[2]<=img.width&&args[1]+args[3]<=img.height);drawCalls.push(img)}},
+    drawImage(img,...args){if(args.length===4&&img.width===128&&img.height===128)troops.push(img);if(args.length===8){assert.ok(args[0]>=0&&args[1]>=0&&args[0]+args[2]<=img.width&&args[1]+args[3]<=img.height);drawCalls.push(img)}},
     createLinearGradient:()=>({addColorStop:noop}),measureText:()=>({width:8})
   },{get:(o,k)=>o[k]??noop})
   const canvas=()=>({width:1200,height:800,getContext:()=>canvasContext})
@@ -407,7 +407,7 @@ test('World renderer reuses a stable board and draws all faction sprites inside 
   globalThis.document={createElement:canvas}
   try{
     const {BattleMap,ART}=await import(new URL('map.mjs',root))
-    for(const k of ['kingdoms','captains','legends','units','icons','ground','sea','impact','towns','run','guards','palaces','landmarks'])ART[k]={width:1024,height:1024}
+    for(const k of ['kingdoms','captains','legends','units','icons','ground','sea','impact','towns','guards','palaces','landmarks'])ART[k]={width:1024,height:1024}
     const g=match({slots:royaleSlots})
     const map=Object.assign(Object.create(BattleMap.prototype),{g,world:w,c:canvasContext,canvas:canvas(),mini:canvas(),miniC:canvasContext,cam:{x:360,y:144,s:1.55},fitS:1.55,tiles:new Map(),positions:new Map(),shelf:canvas(),effects:[],lang:0,w:1200,h:800,d:1,motion:true})
     map.draw(0)
@@ -417,17 +417,21 @@ test('World renderer reuses a stable board and draws all faction sprites inside 
     assert.equal(drawCalls.length,n)
     for(const p of g.players)g.marches.push({uid:p.id,p:p.id,at:p.home,path:[g.map.nb[p.home][0]],n:9,k:.5})
     map.draw(32)
-    assert.ok(drawCalls.includes(ART.run))
+    assert.ok(troops.length>0)
+    map.motion=false;troops.length=0;map.draw(34)
+    const frozen=troops.slice();troops.length=0;map.draw(333)
+    assert.ok(frozen.length>0&&frozen.every((img,i)=>img===troops[i]))
+    map.motion=true
     map.cam={...w.cells[g.me.home],s:6}
     map.draw(48)
     assert.ok(drawCalls.includes(ART.palaces))
     assert.ok(drawCalls.includes(ART.landmarks))
     const old=map.boardKey
     map.tactical=true
-    drawCalls.length=0
+    drawCalls.length=0;troops.length=0
     map.draw(64)
     assert.notEqual(map.boardKey,old)
-    assert.ok(!drawCalls.includes(ART.palaces)&&!drawCalls.includes(ART.run))
+    assert.ok(!drawCalls.includes(ART.palaces)&&!troops.length)
   }finally{delete globalThis.Path2D;delete globalThis.document}
 })
 test('Capital guard is scoped to an incoming enemy, expires, and cannot be spammed',()=>{
@@ -664,4 +668,24 @@ test('All 27 daily builds resolve with legal perk choices and no invalid troop s
     assert.ok(g.over&&g.t<=120)
     assert.ok(g.map.ids.every(i=>g.arm[i]>=1&&g.arm[i]<=99))
   }
+})
+
+test('All commander outfits are unique and the gait loops without a jump',async()=>{
+  const {pose,frames}=await import(new URL('parade.mjs',root))
+  const outfits=new Set()
+  for(let i=0;i<realms.length;i++){
+    const start=pose(i,0),end=pose(i,frames)
+    outfits.add(start.kit.join(' '))
+    assert.ok(Math.abs(start.stride-end.stride)<1e-8)
+    assert.equal(pose(i,frames/4).stride,1)
+    assert.equal(pose(i,frames*3/4).stride,-1)
+    assert.equal(pose(i,frames/4).hop,1)
+  }
+  assert.equal(outfits.size,realms.length)
+})
+
+test('Banner tiers align with rush thresholds and cap at gold',async()=>{
+  const {mastery}=await import(new URL('parade.mjs',root))
+  assert.deepEqual([0,2,3,4,5,7,8,50].map(n=>mastery(n).rank),[0,0,1,1,2,2,3,3])
+  assert.deepEqual([0,3,5,8].map(n=>mastery(n).next),[3,5,8,null])
 })

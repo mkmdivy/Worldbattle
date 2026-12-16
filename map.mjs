@@ -1,3 +1,4 @@
+import {soldier,volley,clash,standard} from './parade.mjs?v=parade1'
 import {beginGesture,moveGesture,armGesture,momentum,glide,pinch,HOLD} from './gestures.mjs?v=sprint1'
 import {marchProgress,realms,dist} from './engine.mjs?v=sprint1'
 export const TEAM=['#3486f4','#f35952','#29bb74','#ffb82c']
@@ -12,7 +13,7 @@ const shade=['#aad463','#e1b06a','#e5f3fc','#85c974']
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
 export const ART={}
 export async function preload(){
-  const sheets=['captains','legends','icons','ground','sea','impact','guards','palaces','landmarks','run','orders']
+  const sheets=['captains','legends','icons','ground','sea','impact','guards','palaces','landmarks','orders']
   await Promise.all(sheets.map(async key=>{const img=new Image();img.src='art/'+key+'.webp';await img.decode();ART[key]=img}))
 }
 const poly=(r,cut=.077)=>{
@@ -456,6 +457,15 @@ export class BattleMap{
       }
       const yy=y-R*.79
       if(R<29){crown(c,x,yy,23,accent);continue}
+      // Move the home label to the free flank when troops cross the north edge.
+      const crossing=!hot&&g.marches.find(m=>{
+        const j=m.at===i?m.path[0]:m.path[0]===i?m.at:null
+        return j!=null&&this.world.cells[j].y<this.world.cells[i].y
+      })
+      if(crossing){
+        const neighbor=this.world.cells[crossing.at===i?crossing.path[0]:crossing.at]
+        crown(c,x+(neighbor.x<this.world.cells[i].x?1:-1)*R*.49,y-R*.56,24,accent);continue
+      }
       const label=hot?['피격 위험','DANGER'][this.lang]:['내 수도','HOME'][this.lang]
       const w=hot?100:84
       c.fillStyle=hot?'#972736':'#112748';c.strokeStyle=accent;c.lineWidth=2.3
@@ -570,7 +580,7 @@ export class BattleMap{
       const a=this.point(tiles[m.at]),b=this.point(tiles[m.path[0]])
       if(Math.max(a.x,b.x)<-80||Math.min(a.x,b.x)>this.w+80||Math.max(a.y,b.y)<-80||Math.min(a.y,b.y)>this.h+80)continue
       const k=marchProgress(g,m,now,remainder,this.positions)
-      const slot=g.players[m.p].slot,sea=m.expedition!=null||dist(tiles[m.at],tiles[m.path[0]])>23
+      const stamp=this.motion?now:0,slot=g.players[m.p].slot,sea=m.expedition!=null||dist(tiles[m.at],tiles[m.path[0]])>23
       const dest=m.path.at(-1),ours=m.p===g.human,hostile=g.human>=0&&g.own[dest]===g.human&&!ours
       c.save()
       if(!hostile&&!ours&&g.me?.alive)c.globalAlpha=.54
@@ -580,11 +590,11 @@ export class BattleMap{
       if(m.rush){
         c.strokeStyle='#ff8922';c.lineWidth=5;c.shadowBlur=8;c.shadowColor='#ffb32a';c.stroke()
       }
-      c.lineWidth=2;c.strokeStyle=hostile?'#ff6458':ours?'#aeff89':'#fffac9';c.setLineDash([5,6]);c.lineDashOffset=-now/110;c.stroke();c.restore()
+      c.lineWidth=2;c.strokeStyle=hostile?'#ff6458':ours?'#aeff89':'#fffac9';c.setLineDash([5,6]);c.lineDashOffset=-stamp/110;c.stroke();c.restore()
       const goal=this.point(tiles[m.path.at(-1)])
       if((hostile||ours&&g.own[dest]!==m.p)&&R>18){
         c.save();c.translate(goal.x,goal.y)
-        const radius=R*(.74+.05*Math.sin(now/100))
+        const radius=R*(.74+.05*Math.sin(stamp/100))
         c.lineWidth=3;c.strokeStyle=hostile?'#ff4932':'#aaff89';c.shadowColor='#620d19';c.shadowBlur=3
         for(let l=0;l<4;l++){
           c.beginPath();c.arc(0,0,radius,-.39,.39);c.stroke()
@@ -599,11 +609,14 @@ export class BattleMap{
         if(R>21)type(c,''+m.n,x,y,12,'white','',0)
         c.restore();continue
       }
-      const n=R>35&&!sea?Math.min(3,Math.ceil(m.n/6)):1
-      const size=clamp(.65*R,17,51)
+      const n=R>35&&!sea?Math.min(R>57?5:3,Math.ceil(m.n/6)):1
+      const heading=Math.atan2(b.y-a.y,b.x-a.x),spread=Math.sin(k*Math.PI)
+      const attack=dest===m.path[0]&&g.own[dest]!==m.p
+      const surge=this.motion&&attack&&k>.72?Math.sin((k-.72)/.28*Math.PI):0
+      const size=clamp((n>3?.43:n>1?.52:.65)*R,17,51)
       for(let j=n-1;j>=0;j--){
-        const spread=Math.sin(k*Math.PI),v=k-(j?.12:0)*spread
-        const heading=Math.atan2(b.y-a.y,b.x-a.x),side=(j===0?0:j===1?-1:1)*size*.38*spread
+        const row=Math.ceil(j/2),v=k-row*.135*spread+.045*surge
+        const side=(j%2?-1:1)*row*size*.61*spread
         const x=a.x+(b.x-a.x)*v-Math.sin(heading)*side,y=a.y+(b.y-a.y)*v+Math.cos(heading)*side
         if(m.rush&&this.motion&&j===0){
           c.save();c.translate(x,y);c.rotate(Math.atan2(b.y-a.y,b.x-a.x))
@@ -614,14 +627,39 @@ export class BattleMap{
             c.fillStyle=grad;c.beginPath();c.moveTo(-l,yy);c.lineTo(0,yy-2.6);c.lineTo(0,yy+2.6);c.fill()
           }c.restore()
         }
+        const stride=this.motion?(now+(m.uid||0)*17+j*97)/(m.rush?23:34):0
+        if(j===0&&R>18){
+          c.save();c.translate(x,y+size*.24);c.scale(1,.38)
+          c.beginPath();c.arc(0,0,size*.47,0,Math.PI*2)
+          c.fillStyle=TEAM[slot];c.fill();c.strokeStyle=ours?'#fff2a1':hostile?'#ff7755':EDGE[slot];c.lineWidth=3;c.stroke()
+          c.restore()
+        }
         shadow(c,x,y+size*.25,size*.36,size*.09)
-        const stride=this.motion?(now+j*73+m.uid*17)/(m.rush?59:78):0
-        const lift=sea?Math.sin(stride*.25)*.033:Math.abs(Math.sin(stride*Math.PI/2))*.065
+        if(this.motion&&!j&&R>25){
+          c.save();c.translate(x,y+size*.19);c.rotate(heading)
+          for(let l=0;l<3;l++){
+            const t=(stride/9+l/3)%1
+            c.globalAlpha*=.7
+            c.fillStyle=sea?'#cff9ff':'#fff0c7'
+            c.beginPath();c.arc(-size*(.32+.52*t),size*.14*Math.sin(t*7+l),size*.11*(1-t),0,Math.PI*2);c.fill()
+          }
+          c.restore()
+        }
         if(m.expedition!=null&&ART.orders){
           const w=ART.orders.width/3
           c.drawImage(ART.orders,w,0,w,w,x-size/2,y-size*.82,size,size)
-        }else drawArt(c,sea?'landmarks':'run',sea?14:(slot%4)*4+Math.floor(stride)%4,x,y-size*(.19+lift),size*1.14,b.x<a.x)
-        if(j===0)type(c,''+m.n,x,y+size*.35,clamp(size*.44,12,17),'#fff',EDGE[slot],4)
+        }else if(sea)drawArt(c,'landmarks',14,x,y-size*(.19+Math.sin(stride*.1)*.033),size*1.14,b.x<a.x)
+        else {
+          const sy=y-size*(.25+.11*surge)
+          if(ours&&!j&&R>28&&this.honor)standard(c,x,sy,size,this.honor,b.x<a.x,stride)
+          soldier(c,g.players[m.p].hero,stride,x,sy,size*(1.15+.12*surge),b.x<a.x)
+        }
+        if(j===0){
+          const f=clamp(size*.44,12,17),w=f*(String(m.n).length*.61+.74)
+          c.beginPath();c.roundRect(x-w/2,y+size*.38-f*.61,w,f*1.24,f*.56)
+          c.fillStyle=EDGE[slot];c.fill();c.lineWidth=1.5;c.strokeStyle=ours?'#ffeb79':hostile?'#ff796a':LIGHT[slot];c.stroke()
+          type(c,''+m.n,x,y+size*.38,f,'#fff','',0)
+        }
       }
       c.restore()
     }
@@ -632,13 +670,13 @@ export class BattleMap{
     for(const e of this.effects){
       let life=Math.max(0,(now-e.birth)/950)
       if(e.type==='depart'||!this.motion)continue
-      const {x,y}=this.point(tiles[e.i]);c.save()
+      const {x,y}=this.point(tiles[e.i])
+      if(e.type!=='support'&&(x<-160||x>this.w+160||y<-160||y>this.h+160))continue
+      c.save()
       if(e.type==='support'){
-        const b=this.point(tiles[e.j]),u=Math.min(1,life*1.65)
-        if(u<1){
-          c.fillStyle='#ffdf62';c.shadowColor='#ffad25';c.shadowBlur=6;c.beginPath()
-          c.arc(x+(b.x-x)*u,y+(b.y-y)*u-Math.sin(Math.PI*u)*R*.89,3.8,0,Math.PI*2);c.fill()
-        }else if(e.hit){c.globalAlpha=(1-life)*2.65;type(c,'−1',b.x,b.y-23,18,'#ffb798','#6e2629')}
+        const b=this.point(tiles[e.j]),u=life*1.65
+        volley(c,{x,y},b,u,Math.min(70,R*.89),e.hit)
+        if(u>=1&&e.hit){c.globalAlpha=(1-life)*2.65;type(c,'−1',b.x,b.y-23,18,'#ffb798','#6e2629')}
       }else{
         const capture=e.type==='capture',heal=e.type==='recruit',s=Math.min(108,Math.max(28,R*1.35))
         const flash=(row,start,duration,scale,dx=0,dy=0)=>{
@@ -672,6 +710,11 @@ export class BattleMap{
           else flash(3,0,.36,1.36)
           c.restore()
           flash(1,.045,.36,1.35*power)
+          if(src&&R>18&&life<.43&&(e.p===this.g.human||e.foe===this.g.human)){
+            c.save();c.translate(x,y)
+            clash(c,Math.atan2(tiles[e.i].y-src.y,tiles[e.i].x-src.x),s*.73,life,capture,TEAM[this.g.players[e.p]?.slot]||'#fff')
+            c.restore()
+          }
         }
         if(capture||heal)flash(3,heal?0:.19,.65,1.56)
         if(R>20&&life>.11){
