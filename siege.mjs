@@ -7,11 +7,13 @@ export const base=[
  {attack:8,delay:3.1,hp:48,reach:1}
 ]
 export function stats(t){
- const b=base[t.kind],lv=t.level-1
- return {attack:b.attack+2*lv+Math.floor(lv/3)*2,delay:Math.max(.65,b.delay/(1+lv*.095)),hp:b.hp+lv*(t.kind===2?14:9)+(t.home?28:0),
- range:1+(t.home?lv:Math.floor(lv/2)),targets:t.kind===1?2:1}
+ const b=base[t.kind],[power,reach,wall]=t.ranks||[0,0,0]
+ return {attack:b.attack+power*(t.kind===0?1:2),delay:b.delay/(1+.18*reach),
+ hp:b.hp+wall*20+(t.home?28:0),regen:wall,
+ range:1+reach+(t.home?power+wall:0),targets:t.kind===1?2+power:1,
+ repeat:t.kind===0&&power?5-power:0,splash:t.kind===2?power*3:0}
 }
-export const cost=t=>18+12*(t.level-1)
+export const cost=(t,path=0)=>t.ranks[path]>=4?Infinity:[16,14,12][path]+t.ranks[path]*12+2*(t.level-1)
 export class Siege{
  constructor(places,city=0,kind=0,save){
   this.map=places;this.events=[]
@@ -28,7 +30,17 @@ export class Siege{
     t.hp=stats(t).hp
    })
   }
-  this.tiles=s.tiles;this.ps=s.players;this.update()
+  this.tiles=s.tiles;this.ps=s.players
+  for(const t of this.tiles){
+   if(!t.ranks){
+    const l=Math.max(0,Math.min(12,t.level-1))
+    t.ranks=[Math.ceil(l/3),Math.floor((l+1)/3),Math.floor(l/3)]
+    if(t.p>=0)t.level=l+1
+    t.hp=Math.min(t.hp,this.max(t))
+   }
+   t.volley??=0
+  }
+  this.update()
  }
  update(){
   this.groups=this.ps.map(()=>[])
@@ -55,10 +67,10 @@ export class Siege{
   this.s.focus=this.s.focus===i?null:i;this.resume();return true
  }
  resume(){if(this.s.phase==='learn')this.s.phase='play'}
- promote(i,p=0){
+ promote(i,p=0,path=0){
   const t=this.tiles[i],player=this.ps[p]
-  if(!t||t.p!==p||this.s.phase==='end'||player.gold<cost(t))return false
-  player.gold-=cost(t);t.level++;t.hp=Math.min(this.max(t),t.hp+18)
+  if(!t||t.p!==p||this.s.phase==='end'||![0,1,2].includes(path)||player.gold<cost(t,path))return false
+  player.gold-=cost(t,path);t.ranks[path]++;t.level++;if(path===2)t.hp+=20
   this.ranges.delete(t.id)
   this.events.push(['up',i,p]);this.resume();return true
  }
@@ -73,7 +85,7 @@ export class Siege{
  }
  capture(t,h){
   const p=this.ps[h.p],old=t.p
-  Object.assign(t,{p:h.p,home:false,kind:p.kind,level:1,cd:4.5,ward:5})
+  Object.assign(t,{p:h.p,home:false,kind:p.kind,level:1,ranks:[0,0,0],volley:0,cd:4.5,ward:5})
   t.hp=stats(t).hp
   p.gold+=old<0?5:9;p.taken++
   this.update()
@@ -95,17 +107,31 @@ export class Siege{
     const front=own.filter(t=>this.range(t).length)
     const home=own.find(t=>t.home)
     const pick=home&&Math.floor(s.time/10)%3!==0?home:front[(p.id+Math.floor(s.time))%front.length]||home
-    if(pick)this.promote(pick.id,p.id)
+    if(pick){
+     const path=(Math.floor(s.time/10)+p.id)%3
+     for(let j=0;j<3;j++)if(this.promote(pick.id,p.id,(path+j)%3))break
+    }
    }
   }
   for(const t of this.tiles){
    if(t.p<0)continue
    t.ward=Math.max(0,t.ward-STEP);t.cd=Math.max(0,t.cd-STEP)
+   if(t.ranks[2]&&s.turn%10===0)t.hp=Math.min(this.max(t),t.hp+t.ranks[2])
    if(t.cd>0)continue
    const target=this.targets(t),b=stats(t)
+   if(target.length){
+    t.volley++
+    if(!t.p)this.events.push(['fire',t.id,t.p,t.kind])
+   }
    for(const i of target){
     const flight=5+Math.min(7,Math.floor(Math.abs(this.map[t.id][2]-this.map[i][2])/14))
-    s.shots.push({a:t.id,b:i,p:t.p,k:t.kind,force:b.attack,born:s.turn,due:s.turn+flight})
+    const shot={a:t.id,b:i,p:t.p,k:t.kind,force:b.attack,born:s.turn,due:s.turn+flight}
+    s.shots.push(shot)
+    if(b.repeat&&t.volley%b.repeat===0)s.shots.push({...shot,due:shot.due+3})
+    if(b.splash)for(const j of this.map[i][4]){
+     if(this.tiles[j].p!==t.p&&this.range(t).includes(j))
+      s.shots.push({...shot,a:i,b:j,force:b.splash,born:shot.due,due:shot.due+3})
+    }
    }
    t.cd=target.length?b.delay:.45
   }

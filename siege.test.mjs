@@ -42,3 +42,32 @@ test('new territories can fire independently',()=>{
  for(let j=0;j<90;j++){g.tick();fired ||= g.s.shots.some(s=>s.a===t.id)}
  assert.ok(fired)
 })
+test('four ranks per path, independent progression and capture reset',()=>{
+ const g=new Siege(map),t=g.tiles[0]
+ g.ps[0].gold=5000
+ for(const j of [0,1,2]){
+  for(let n=0;n<4;n++)assert.ok(g.promote(0,0,j))
+  const gold=g.ps[0].gold
+  assert.ok(!g.promote(0,0,j));assert.equal(g.ps[0].gold,gold)
+ }
+ assert.equal(t.level,13);assert.equal(stats(t).range,13)
+ t.hp-=10
+ for(let n=0;n<10;n++)g.tick()
+ assert.equal(t.hp,g.max(t)-6)
+ g.capture(t,{p:1});assert.deepEqual(t.ranks,[0,0,0])
+})
+for(const kind of [0,1,2])test('special attack '+kind,()=>{
+ const g=new Siege(map,0,kind),t=g.tiles[0]
+ g.ps[0].gold=5000
+ for(let i=0;i<4;i++)g.promote(0)
+ t.cd=0;g.tick()
+ const shots=g.s.shots.filter(h=>!h.p)
+ if(kind===0)assert.equal(shots.length,2)
+ if(kind===1)assert.ok(new Set(shots.map(h=>h.b)).size>=3)
+ if(kind===2)assert.ok(shots.some(h=>h.a!==0&&h.force===12))
+})
+test('legacy saves can upgrade',()=>{
+ const g=new Siege(map);delete g.tiles[0].ranks;g.tiles[0].level=4
+ const loaded=new Siege(map,0,0,g.s)
+ assert.deepEqual(loaded.tiles[0].ranks,[1,1,1])
+})

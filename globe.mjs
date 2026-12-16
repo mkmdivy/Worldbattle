@@ -1,4 +1,4 @@
-import {palette,render} from './citadels.mjs'
+import {palette,render} from './citadels.mjs?v=3'
 import {stats} from './siege.mjs'
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 export const houses=[0,1,2,3,4,5]
@@ -130,7 +130,7 @@ export class Globe{
    oval(c,0,3,scale*.37,scale*.145,'#0817298c')
    oval(c,0,0,scale*.36,scale*.13,owned?col[2]:'#596271')
    if(!owned)c.globalAlpha=front.has(i)||possible.has(i)?1:.78
-   const icon=render(u.kind,owned?houses[u.p]:6,Math.min(3,1+Math.floor((u.level-1)/2)),false)
+   const icon=render(u.kind,owned?houses[u.p]:6,u.level>=4?3:u.level>=2?2:1,false)
    c.drawImage(icon,-scale/2,-scale*.979,scale,scale*308/240)
    c.globalAlpha=1
    const r=clamp(scale*.44,24,55),bh=owned?6:4,yy=scale*.065
@@ -153,15 +153,18 @@ export class Globe{
    c.restore()
   }
   for(const m of g.s.shots){
+   if(g.s.turn<m.born)continue
    const a=pos[m.a],b=pos[m.b],f=(g.s.turn-m.born+blend)/(m.due-m.born)
    if(Math.abs(pts[m.a][2]-pts[m.b][2])>180){
     const from=f<.5?a:b,sgn=from[0]<ox?-1:1
     const px=from[0]+sgn*(f<.5?f:1-f)*z*60,py=from[1]-size*.4
     gradient(c,px,py,12,paint(m.p)[0]+'dd');oval(c,px,py,3,3,'#fff8df');continue
    }
-   const arc=Math.min(size,Math.hypot(b[0]-a[0],b[1]-a[1])*.34)
+   const arc=(m.k===1?0:m.k===2?1.35:.65)*Math.min(size,Math.hypot(b[0]-a[0],b[1]-a[1])*.34)
    const at=k=>[a[0]+k*(b[0]-a[0]),a[1]+k*(b[1]-a[1])-size*(.62-.32*k)-arc*Math.sin(k*Math.PI)]
-   const [x,y]=at(f),color=paint(m.p)
+   const [x,y]=at(f),color=palette[[0,4,1][m.k]]
+   if(m.k===1&&!tiny){line(c,at(0),at(f),"#aa55ff88",6);line(c,at(0),at(f),"#fff0ff",1.6)}
+   if(m.k===2&&!tiny){gradient(c,x,y,23,"#ff6c22ff");oval(c,x,y,7,7,"#ffae22")}
    for(let j=0;j<5;j++)line(c,at(Math.max(0,f-j*.04)),at(Math.max(0,f-(j+1)*.04)),color[1]+['ee','bd','99','55','33'][j],Math.max(1,(6-j)*size/110))
    gradient(c,x,y,size*.14,color[0]+'dd');oval(c,x,y,tiny?1.5:4,tiny?1.5:4,'#fff8df')
   }
@@ -169,6 +172,7 @@ export class Globe{
   if(!tiny)for(const e of this.sparks){
    const f=(now-e.born)/800,[x,y]=pos[e.i],r=size*(.1+.36*f)
    c.save();c.translate(x,y-size*.34);c.globalAlpha=1-f
+   if(e.type==="up"||e.type==="take"){c.lineWidth=4*(1-f);c.strokeStyle="#ffe596";c.beginPath();c.ellipse(0,size*(.36-f*.9),size*(.32+.25*f),size*.16,0,0,Math.PI*2);c.stroke()}
    for(let j=0;j<11;j++){const a=j*2.4;c.fillStyle=j%2?'#fff8c7':paint(e.p)[0];c.fillRect(Math.cos(a)*r,Math.sin(a)*r+f*f*19,3,3)}
    if(e.p===0){c.textAlign='center';c.font='bold 18px system-ui';c.fillStyle='#fff4a8';c.strokeStyle='#112037';c.lineWidth=3;c.strokeText(e.text,0,-f*43);c.fillText(e.text,0,-f*43)}
    c.restore()

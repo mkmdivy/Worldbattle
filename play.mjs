@@ -1,12 +1,44 @@
-import {Siege,stats,STEP,origins,cost} from './siege.mjs'
-import {render,palette} from './citadels.mjs'
-import {houses,paint,Globe,landPath} from './globe.mjs'
+import {sound,unlock} from './sfx.mjs'
+import {Siege,stats,STEP,origins,cost} from './siege.mjs?v=3'
+import {render,palette} from './citadels.mjs?v=3'
+import {houses,paint,Globe,landPath} from './globe.mjs?v=3'
 const $=id=>document.getElementById(id)
 const store=(key,data)=>{try{localStorage.setItem('ta1:'+key,JSON.stringify(data))}catch{}}
 const get=key=>{try{return JSON.parse(localStorage.getItem('ta1:'+key))}catch{return null}}
 const language=get('language')
 let lang=language===1?1:0,kind=0,game=null,selected=0,speed=1,paused=false,elapsed=0,last=0,stamp='',msg='',expiry=0
 const tr=(a,b)=>lang?b:a
+let audible=get('audio')!==false
+const fx=id=>sound(id,audible)
+function audioUI(){
+ $('waves').setAttribute('d',audible?'M15 8q4 4 0 8M18 5q7 7 0 14':'M16 9l6 6m0-6-6 6')
+ $('sound').setAttribute('aria-label',audible?tr('Mute','소리 끄기'):tr('Enable sound','소리 켜기'))
+}
+for(const ev of ['pointerdown','keydown','click'])document.addEventListener(ev,()=>{if(audible)unlock()},true)
+document.addEventListener('click',e=>{if(e.target.closest('button')&&!e.target.closest('#sound,#paths,#showcase,#choose'))fx('tap')},true)
+$('sound').onclick=()=>{audible=!audible;store('audio',audible);if(audible){unlock();fx('take')}audioUI()}
+const paths=[...$('paths').children]
+const icons=['M2 19L16 5M8 21L21 8M9 5h7v7M14 8h7v7','M12 1v6m0 10v6M1 12h6m10 0h6M12 3a9 9 0 1 0 .1 0M12 10v4','M12 2L3 6v5q1 7 9 11 8-4 9-11V6Z M12 7v9M8 11h8']
+paths.forEach((b,j)=>{
+ b.innerHTML='<strong><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="'+icons[j]+'"/></svg><span></span></strong><small></small><b></b>'
+ b.onclick=()=>{if(game.promote(selected,0,j)){save();hud()}}
+})
+function skills(t,gold){
+ // Preview the next purchase on each path.
+ const names=[ [tr('Double shot','연속 사격'),tr('Split beam','광선 분열'),tr('Blast','폭발')][t.kind],tr('Range','사거리'),tr('Rampart','성벽')]
+ paths.forEach((btn,j)=>{
+  const price=cost(t,j),max=!isFinite(price),ranks=t.ranks.slice()
+  if(!max)ranks[j]++
+  const n=stats({...t,ranks})
+  const effects=[[tr('2 shots every '+n.repeat,'매 '+n.repeat+'회 2연발'),tr(n.targets+' targets',n.targets+'곳 동시 공격'),tr('Area hit '+n.splash,'주변 피해 '+n.splash)][t.kind],
+  tr('Reach ','거리 ')+n.range+' · '+n.delay.toFixed(1)+tr('s','초'),
+  '♥ '+n.hp+' · +'+n.regen+tr('/s','/초')]
+  btn.disabled=gold<price
+  btn.querySelector('span').textContent=names[j]+' '+t.ranks[j]
+  btn.querySelector('small').textContent=effects[j]
+  btn.querySelector('b').textContent=max?'MAX':'◆ '+price
+ })
+}
 const names=[['Skyspire','첨탑'],['Prism','수정탑'],['Bastion','성채']]
 const perks=[['Quick volleys · One target','빠른 연사 · 단일 공격'],['Twin beams · Two targets','두 갈래 광선 · 동시 공격'],['Heavy hits · Thick walls','강한 한 방 · 높은 체력']]
 const dlg=document.querySelector('dialog'),save=()=>{if(game)store('game',game.s.phase==='end'?null:game.s)}
@@ -22,6 +54,7 @@ const portrait=(canvas,k,team,stage,big=false)=>{
  canvas.getContext('2d').drawImage(icon,0,0)
 }
 function updateLobby(){
+ audioUI()
  document.documentElement.lang=lang?'ko':'en'
  $('language').textContent=tr('한','EN')
  $('kicker').textContent=tr('Choose your tower','시작 타워 선택')
@@ -44,7 +77,7 @@ function updateLobby(){
  for(const [id,en,ko] of [['prev','Previous tower','이전 타워'],['next','Next tower','다음 타워'],['back','Menu','메뉴'],['help','Rules','도움말'],['more','Zoom in','확대'],['less','Zoom out','축소'],['all','World','세계지도'],['home','Home tower','본진'],['close','Close','닫기']])$(id).setAttribute('aria-label',tr(en,ko))
 }
 function change(n){
- kind=(kind+n+3)%3;updateLobby()
+ kind=(kind+n+3)%3;fx(kind);updateLobby()
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('hero').animate([{transform:'scale(.83)',opacity:.45},{transform:'scale(1)',opacity:1}],{duration:270,easing:'ease-out'})
 }
 $('prev').onclick=$('left').onclick=()=>change(-1)
@@ -65,7 +98,7 @@ $('language').onclick=()=>{lang=1-lang;store('language',lang);updateLobby();msg=
 $('help').onclick=()=>modal(tr('How to play','게임 방법'),[
  tr('Six rivals start with one tower each. Your towers attack nearby targets on their own. A captured site immediately becomes a new tower of your type.','여섯 진영이 타워 한 채씩으로 시작합니다. 주변을 자동으로 공격하고 점령한 자리에 같은 종류의 타워를 세웁니다.'),
  tr('Choose an enemy or a grey tower, then press Focus. Only towers in reach will follow the order. The gold lines show who can attack.','적이나 회색 타워를 고르고 집중 공격을 누르세요. 사거리 안의 아군만 합류합니다. 금색 선은 공격 가능한 경로입니다.'),
- tr('Select a friendly tower to upgrade it. Your first tower gains one step of reach every level. Other towers gain one every two levels. Reach extends through your territory.','아군 타워를 선택해 강화하세요. 본진은 매 레벨, 나머지는 두 레벨마다 아군 땅을 거쳐 한 칸 더 멀리 공격합니다.'),
+ tr('Each tower has three paths with four ranks each. The first boosts damage and adds double shots, extra beams or blasts that hit shared neighbors. Range also speeds up fire. Ramparts restore health every second. All capital upgrades extend reach through friendly land.','세 갈래를 각각 4단계까지 강화할 수 있습니다. 공격 강화는 위력과 함께 연속 사격, 광선 분열, 공통 사거리 안의 인접 지역 폭발 중 하나를 키웁니다. 사거리를 늘리면 발사도 빨라집니다. 성벽은 매초 체력을 회복합니다. 본진은 어떤 강화든 아군 땅을 거쳐 한 칸 더 멀리 공격합니다.'),
  tr('Hold 42 towers, eliminate the other houses, or lead after 10 minutes. Ties go to most captures, then starting order. Losing your last tower ends your run.','42곳 확보, 상대 전멸 또는 10분 뒤 최다 보유 시 승리합니다. 동률이면 누적 점령 수와 시작 순서로 결정합니다. 마지막 타워를 잃으면 패배합니다.'),
  tr('Drag to explore. Pinch or scroll to zoom. Tap ◎ for the world and ⌂ for your strongest surviving tower.','드래그로 이동하고 두 손가락이나 휠로 확대합니다. ◎ 세계지도 · ⌂ 가장 강한 아군 타워')
  ].map(s=>'<p>'+s+'</p>').join('')+'<a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth ↗</a>')
@@ -102,8 +135,7 @@ $('continue').onclick=()=>{game.resume();hud();save()}
 $('act').onclick=()=>{
  if(game.s.phase==='end'){leave();return}
  const t=game.tiles[selected]
- if(t.p===0)game.promote(t.id)
- else game.focus(t.id)
+ if(t.p!==0)game.focus(t.id)
  save();hud()
 }
 function hud(){
@@ -122,7 +154,7 @@ function hud(){
   stamp=key
   $('ranking').innerHTML=list.filter(([i,n])=>n).map(([i,n])=>'<button data-house="'+i+'" class="'+(i?'':'mine')+'"><i style="--color:'+paint(i)[1]+'">♜</i><span>'+(i?city(g.ps[i].home):tr('You','나'))+'</span><b>'+n+'</b></button>').join('')
   for(const a of $('ranking').children)a.onclick=()=>{selected=strongest(+a.dataset.house);map.center(selected);hud()}
-  portrait($('portrait'),t.kind,t.p<0?6:houses[t.p],Math.min(3,1+Math.floor((t.level-1)/2)))
+  portrait($('portrait'),t.kind,t.p<0?6:houses[t.p],t.level>=4?3:t.level>=2?2:1)
  }
  const count=mine?0:g.sources(selected).length,d=stats(t),focus=s.focus===selected
  $('front').hidden=over||g.groups[0].length<3||!fronts().length
@@ -130,12 +162,14 @@ function hud(){
  $('owner').style.color=paint(t.p)[0]
  $('owner').textContent=t.p<0?tr('Neutral','중립'):(mine?tr('Your ','아군 '):city(g.ps[t.p].home)+' · ')+title(t.kind)+(t.home?tr(' · Capital',' · 본진'):'')+'  Lv.'+t.level
  $('name').textContent=city(selected)
- $('numbers').textContent='♥ '+t.hp+'/'+g.max(t)+(mine?'    '+tr('Hit ','공격 ')+d.attack+(d.targets===2?'×2':'')+'   '+tr('Reach ','사거리 ')+d.range:'   '+tr('In range: ','공격 가능 ')+count+tr('','곳'))
- $('act').disabled=mine?gold<cost(t):!count||t.ward>0
- $('act').textContent=mine?tr('Upgrade  ','강화  ')+cost(t)+' ◆':focus?tr('Release','집중 해제'):t.ward>0?tr('Ward ','보호 ')+Math.ceil(t.ward)+'s':count?tr('Focus fire','집중 공격'):tr('Out of reach','사거리 밖')
- const next=stats({...t,level:t.level+1})
- $('preview').textContent=mine?tr('Hit ','공격 ')+next.attack+'  ·  '+tr('Reach ','사거리 ')+next.range:focus?tr('Priority target','우선 목표'):tr('On capture: your tower','점령 시 내 타워 생성')
- $('note').textContent=learn?tr('First tower claimed! Upgrade or continue.','첫 점령 성공! 강화하거나 계속하세요.'):paused?tr('Paused','일시정지'):performance.now()<expiry?msg:s.time<8&&!me.taken?tr('Towers fire automatically. Tap a target to focus.','타워는 자동 공격합니다. 목표를 눌러 집중하세요.'):s.focus!=null?tr('Target · ','목표 · ')+city(s.focus):''
+ $('numbers').textContent='♥ '+t.hp+'/'+g.max(t)+(mine?'    '+tr('Hit ','공격 ')+d.attack+(d.targets>1?'×'+d.targets:'')+'   '+tr('Reach ','사거리 ') +d.range+' · '+d.delay.toFixed(1)+tr('s','초'):'   '+tr('In range: ','공격 가능 ')+count+tr('','곳'))
+ $('paths').hidden=!mine||over
+ $('action').hidden=mine&&!over
+ if(mine&&!over)skills(t,gold)
+ $('act').disabled=!count||t.ward>0
+ $('act').textContent=focus?tr('Release','집중 해제'):t.ward>0?tr('Ward ','보호 ')+Math.ceil(t.ward)+'s':count?tr('Focus fire','집중 공격'):tr('Out of reach','사거리 밖')
+ $('preview').textContent=focus?tr('Priority target','우선 목표'):tr('On capture: your tower','점령 시 내 타워 생성')
+ $('note').textContent=learn?tr('First capture! Choose an upgrade.','첫 점령! 아래에서 강화를 고르세요.'):paused?tr('Paused','일시정지'):performance.now()<expiry?msg:s.time<8&&!me.taken?tr('Towers fire automatically. Tap a target to focus.','자동 공격 중 · 목표를 눌러 집중 공격'):s.focus!=null?tr('Target · ','목표 · ')+city(s.focus):''
  const seconds=Math.max(0,600-Math.floor(s.time))
  $('field').classList.toggle('distant',map.z<4.4)
  $('overview').textContent=(map.z<4.4?tr('World · tap to zoom  ','세계지도 · 눌러서 확대  '):'')+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
@@ -156,8 +190,12 @@ function loop(now){
   while(elapsed>=STEP){game.tick();elapsed-=STEP}
  }
  for(const [type,i,p,n] of game.events.splice(0)){
+  if(type==='fire'){fx(n);continue}
+  if(!p)fx(type)
+  else if(type==='take'&&n===0)fx('loss')
+  else if(type==='hit'&&!game.tiles[i].p)fx('hit')
   let text=type==='take'?'+'+(n<0?5:9)+' ◆':type==='up'?'Lv.'+game.tiles[i].level:'−'+n
-  map.sparks.push({i,p,born:now,text})
+  map.sparks.push({i,p,born:now,text,type})
   if(type==='take'){
    if(!p&&game.s.phase==='learn'){selected=game.ps[0].home;map.center(selected)}
    if(!p&&game.s.time>expiryLoss)message(city(i)+tr(' claimed',' 점령'))
@@ -165,6 +203,7 @@ function loop(now){
    save()
   }
  }
+ if(game.s.phase==='end'&&!game.announced){game.announced=true;fx(game.s.winner?'loss':'up');save()}
  if(!loop.next||now>loop.next){save();loop.next=now+2500}
  if(now>(loop.update||0)){hud();loop.update=now+120}
  map.draw(game,selected,lang,now,paused||dlg.open||game.s.phase!=='play'?0:elapsed/STEP)

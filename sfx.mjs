@@ -15,7 +15,7 @@ export function unlock(){
  }catch{}
 }
 export function sound(id,enabled=true){
- if(!enabled||!noise||ctx.state!=='running'||document.hidden)return
+ if(!enabled||!noise||document.hidden)return
  const now=ctx.currentTime,combat=typeof id==='number'
  if(now-(last.get(id)??-1)<(combat?.24:.065))return
  last.set(id,now)
