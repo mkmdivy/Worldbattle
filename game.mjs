@@ -1,4 +1,4 @@
-import {standing,objective} from './pulse.mjs?v=pulse1'
+import {standing,objective,preview,supplyPlan,suggest} from './pulse.mjs?v=forge1'
 import {soldier,standard,mastery} from './parade.mjs?v=parade1'
 import {dayKey,dailyMatch,decision,choose,score,picks,medals,medal,record} from './blitz.mjs?v=sprint1'
 let pace=null,priorPlace=0,placeUntil=0,placeDelta=0
@@ -78,7 +78,7 @@ function duelMenu(invite=''){
 }
 function connectRoom(code,host){
   disconnect()
-  const url=location.origin+location.pathname+'?v=pulse1#join='+code
+  const url=location.origin+location.pathname+'?v=forge1#join='+code
   modal('wait',tx('친구 대전','Online duel'),ico(0),'<div class="duelPair">'+heroArt(0)+'<strong>VS</strong>'+heroArt(1)+'</div><p id="linkState" class="sub">'+tx('연결 중…','Connecting…')+'</p>'+
     (host?'<div id="invite" hidden><strong>'+code+'</strong><input readonly id="url" aria-label="Invite URL"><div class="joinRow"><button class="btn-blue" id="copyLink">'+tx('링크 복사','Copy link')+'</button><button class="gold" id="shareLink">'+tx('초대하기','Share')+'</button></div></div>':'')+
     '<p class="instruction">'+tx('연결이 끝날 때까지 이 창을 열어 두세요.','Keep this window open until the connection is ready.')+'</p>')
@@ -148,6 +148,7 @@ function packet(f,sender=1){
     return
   }
   if(f.type==='ack'&&phase==='battle'){
+    if(f.op==='buy'){if(f.n)upgradeNotice(f.i);else notify(tx('구매 불가','Unavailable'));return}
     if(f.op==='power'){if(f.n)powerFeedback(f.i);else notify(tx('구매 불가 · 골드와 대기시간을 확인하세요','Check gold and cooldown'));return}
     if(f.op==='direct'||f.op==='cancel'){
       if(f.n&&f.op==='direct'&&G.map.set.has(f.i))orderFeedback(f.i)
@@ -223,7 +224,7 @@ function dailyResult(){
   store('dailySave',null)
   const tier=medal(points),title=medalNames()[tier],delta=points-(old?.best||0)
   const banner=old&&delta>0?tx('최고 기록 경신!','New personal best!'):tx('속공전 결과','Blitz results')
-  const share='World Battle · '+day+' · '+title+' · '+points+tx('점',' pts')+' · ×'+(p.best||0)+'\n'+location.origin+location.pathname+'?v=pulse1#daily'
+  const share='World Battle · '+day+' · '+title+' · '+points+tx('점',' pts')+' · ×'+(p.best||0)+'\n'+location.origin+location.pathname+'?v=forge1#daily'
   modal('result',banner,badge(4),'<div class="endScore tier'+tier+'"><b>'+title+'</b><strong>'+points+'</strong><small>'+tx('최고점 ','Best ')+best.best+' · '+(tier===3?tx('최고 등급 달성','Top medal earned'):tx('다음 메달까지 ','Next medal in ')+(medals[tier]-points))+'</small></div>'+
     stats([[p.took,tx('점령','Captures')],[p.maxLands,tx('최대 영토','Peak lands')],[p.best||0,tx('최고 콤보','Best combo')]])+
     '<div class="draftSummary">'+g.blitz.choices.map((n,k)=>'<span>'+badge(picks[k][n][0])+picks[k][n][1+pref.lang]+'</span>').join('')+'</div>'+
@@ -369,7 +370,11 @@ function modal(id,title,im,body,foot='',wide=false){
   popup=id
   const dlg=$('modal');dlg.classList.toggle('wide',wide)
   $('modalTitle').textContent=title;$('modalIcon').innerHTML=im
-  if(id==='result'&&G.me)body+=colors(G.me.hero)
+  if(id==='result'&&G.me){
+    const rank=G.ranks.indexOf(G.me)+1
+    if(!G.blitz)body='<div class="finishLine">'+(G.me.alive?tx('내 순위 ','Placed ')+'#'+rank+' / '+G.players.length:tx('최대 영토 ','Peak lands ')+G.me.maxLands)+' · '+(!G.me.alive?tx('수도 함락','Capital lost'):G.remaining<=0?tx('시간 종료','Time up'):G.live.length===1?tx('최후의 생존자','Last standing'):G.relic!=null?tx('보물 90초 달성','Relic target reached'):tx('정복 목표 달성','Conquest goal reached'))+'</div>'+body
+    body+=colors(G.me.hero)
+  }
   $('content').innerHTML=body;$('foot').innerHTML=foot
   $('close').hidden=id==='result'
   if(!dlg.open){rollback=document.activeElement;dlg.showModal()}
@@ -513,25 +518,69 @@ function powerFeedback(key){
   const v=powers.find(item=>item.id===key)
   if(!v)return
   effect('level')
+  if(key==='crown'&&popup==='upgrades'){upgrades(tx('명성 강화 · 생산, 공격, 방어 +3%p','Renown · +3 points to all stats'));hud(true);save();return}
   if(popup==='upgrades')hide()
   message(v[pref.lang?'en':'ko']+' · '+v.desc[pref.lang],2400)
   hud(true);save()
 }
 function buyPower(key){
   if(remote('power',key))return
-  if(spend(G,G.human,key))powerFeedback(key)
+  const plan=key==='supply'?supplyPlan(G,G.me,supplyTargets(G,G.human)):[]
+  if(spend(G,G.human,key)){
+    powerFeedback(key)
+    if(plan.length){
+      for(const {i,n} of plan)map.fx({i,type:'recruit',count:n})
+      message(tx('보급 완료 · 병력 +','Resupplied · +')+plan.reduce((sum,t)=>sum+t.n,0),1800)
+    }
+  }
   else refreshStore()
+}
+const forge=i=>'<i aria-hidden="true" class="forge" style="--fx:'+i%3+';--fy:'+Math.floor(i/3)+'"></i>'
+const researchNames=()=>[tx('병력 생산','Recruitment'),tx('돌격 훈련','Assault'),tx('방어 진형','Fortification')]
+function upgradeNotice(k){
+  effect('level')
+  const note=researchNames()[k]+tx(' 강화 완료',' upgraded')
+  if($('receipt'))$('receipt').textContent=note
+  else message(note)
 }
 function refreshStore(){
   const p=G.me
   if(!p?.alive){hide();return}
-  $('wallet').textContent=tx('골드 ','Gold ')+Math.floor(p.coins)+'  ·  +'+(G.income(p)+(G.own[G.relic]===p.id?.8:0)).toFixed(1)+tx(' /초',' /s')+'  ·  '+tx('명성 ','Renown ')+(p.renown||0)
-  for(const v of powers){
-    const b=$('buy_'+v.id),cd=Math.ceil((p.cool?.[v.id]||0)-G.t)
-    b.disabled=!canBuy(p,v)
-    b.querySelector('strong').textContent=cd>0?cd+tx('초','s'):priceOf(p,v)+' G'
+  const {base,next}=preview(G,p)
+  const plan=supplyPlan(G,p,supplyTargets(G,p.id))
+  const total=plan.reduce((sum,t)=>sum+t.n,0)
+  const choices=new Map()
+  const balance=Math.floor(p.coins),income=G.income(p)+(G.relic!=null&&G.own[G.relic]===p.id?.8:0)
+  $('wallet').textContent=balance+' G  ·  +'+income.toFixed(1)+tx(' G/초',' G/s')
+  const prices=(b,price,lock='')=>{
+    b.disabled=!!lock||price>balance
+    b.querySelector('strong').textContent=lock||(price>balance?tx((price-balance)+' G 부족','Need '+(price-balance)+' G'):price+' G')
+    b.classList.remove('best')
   }
-  document.querySelectorAll('[data-buy]').forEach(b=>b.disabled=cost(p,+b.dataset.buy)>p.coins)
+  const stat=[tx('현재 생산력 /분','Current recruits/min'),tx('10명 출정 시 공격력','Attack of 10 troops'),tx('현재 수도 방어력','Capital defense')]
+  for(let k=0;k<3;k++){
+    const b=$('tech'+k),max=p.level[k]>=4
+    b.querySelector('small').textContent=stat[k]
+    b.querySelector('output').textContent=base[k].toFixed(1)+(max?'':' → '+next[k].toFixed(1))
+    prices(b,cost(p,k),max?'MAX':'')
+    choices.set(k,b)
+  }
+  for(const v of powers){
+    const b=$('buy_'+v.id),cd=Math.ceil((p.cool?.[v.id]||0)-G.t),left=Math.ceil((p.buffs?.[v.id]||0)-G.t)
+    const lock=left>0?tx('적용 중 ','Active ')+left+'s':cd>0?tx('대기 ','Wait ')+cd+'s':v.id==='supply'&&!total?tx('병력 가득 참','Full'):''
+    prices(b,priceOf(p,v),lock)
+    if(v.id==='supply'){
+      b.querySelector('small').textContent=plan.map(({i,n})=>W.cells[i].name[pref.lang]+' +'+n).join(' · ')||tx('충원 가능한 도시가 없습니다','No room for troops')
+      b.querySelector('b').textContent=v[pref.lang?'en':'ko']+' +'+total
+    }
+    if(v.id==='crown')b.querySelector('b').textContent=v[pref.lang?'en':'ko']+' Lv.'+(p.renown||0)
+    choices.set(v.id,b)
+  }
+  const key=suggest(G,p,base[0]).find(k=>!choices.get(k).disabled),best=choices.get(key)
+  if(best)best.classList.add('best')
+  const reason=G.danger()?tx('수도에 적 '+G.danger()+'명 접근','Capital threatened'):p.chain?tx('연속 점령 중','Combo active'):tx('영토 '+p.lands+'칸','Lands '+p.lands)
+  const name=typeof key==='number'?researchNames()[key]:powers.find(v=>v.id===key)?.[pref.lang?'en':'ko']
+  $('tipBuy').textContent=best?reason+'  ·  '+tx('추천 ','Try ')+name:tx('골드를 모으는 중','Saving gold')
 }
 function campaignHUD(live){
   const p=G.me,relic=G.relic!=null,ordered=live&&p.objective!=null
@@ -572,19 +621,25 @@ function focusCity(i){
   const t=W.cells[i];map.fitted=false
   map.look(t.x,t.y,Math.min(map.maxS,Math.max(map.fitS*1.25,Math.min(6,map.w/75))))
 }
-function upgrades(){
+function upgrades(receipt=''){
   const p=G.me;if(!p?.alive)return
-  const defs=[[6,tx('병력 생산','Recruitment'),tx('모든 영토의 생산 속도 +20%','Recruitment +20% on all lands')],[0,tx('돌격 훈련','Assault'),tx('공격 시 전투력 +13.5%','Attacking power +13.5%')],[14,tx('방어 진형','Fortification'),tx('수비 시 방어력 +13.5%','Defensive power +13.5%')]]
-  const items=defs.map(([ic,k,d],i)=>{
-    const price=cost(p,i),lvl=p.level[i]
-    return '<div class="upgrade">'+ico(ic)+'<div><h3>'+k+' · Lv.'+lvl+'</h3><small>'+d+'</small><div class="pips">'+[0,1,2,3].map(n=>'<i class="'+(n<lvl?'on':'')+'"></i>').join('')+'</div></div><button class="btn-blue" data-buy="'+i+'" '+(price>p.coins?'disabled':'')+'>'+(lvl>=4?'MAX':ico(4)+price)+'</button></div>'
-  }).join('')
-  const cards=powers.map(v=>'<button class="tactic" data-power="'+v.id+'" id="buy_'+v.id+'">'+badge(v.art)+'<span><b>'+v[pref.lang?'en':'ko']+'</b><small>'+v.desc[pref.lang]+'</small></span><strong></strong></button>').join('')
-  const body='<div id="wallet"></div><div class="tactics">'+cards+'</div><h3 class="research">'+tx('기본 연구','Research')+'</h3>'+items+'<p class="instruction">'+(G.duel?tx('온라인에서는 전투가 계속됩니다.','Online battles continue while shopping.'):tx('상점에서는 시간이 멈춥니다. 전술을 구매하면 전장으로 돌아갑니다.','Time pauses here. Using a tactic resumes the battle.'))+'</p>'
-  modal('upgrades',tx('전술 상점','Tactics'),badge(5),body,'<button class="gold" id="applyUp">'+tx('전장으로','Back to battle')+'</button>',true)
-  onMany('power',buyPower);refreshStore()
+  const keep=popup==='upgrades'?$('content').scrollTop:0
+  const items=researchNames().map((name,k)=>'<button class="gear tech" id="tech'+k+'" data-buy="'+k+'">'+forge(k)+'<span><b>'+name+' · Lv.'+p.level[k]+'</b><small></small><output></output></span><strong></strong></button>').join('')
+  const card=v=>'<button class="gear" data-power="'+v.id+'" id="buy_'+v.id+'">'+forge(v.art+3)+'<span><b>'+v[pref.lang?'en':'ko']+'</b><small>'+v.desc[pref.lang]+'</small></span><strong></strong></button>'
+  const body='<div class="funds"><div id="wallet"></div><div id="tipBuy"></div></div><div id="receipt" role="status"></div>'+
+    '<h3 class="shelfTitle">'+tx('이번 판 끝까지','Lasts all match')+'</h3><div class="gearList">'+items+card(powers.find(v=>v.id==='crown'))+'</div>'+
+    '<h3 class="shelfTitle">'+tx('즉시 발동','Instant tactics')+'</h3><div class="gearList">'+powers.filter(v=>v.id!=='crown').map(card).join('')+'</div>'
+  modal('upgrades',tx('전술 상점','Tactics'),forge(8),body,'<button class="gold" id="applyUp">'+(G.duel?tx('전투 진행 중 · 복귀','Live · Return'):tx('전투 재개','Resume'))+'</button>',true)
+  $('receipt').textContent=typeof receipt==='string'?receipt:''
   $('content').dataset.levels=p.level.join()
-  onMany('buy',v=>{if(remote('buy',+v))return;if(G.upgrade(p.id,+v)){effect('level');save();hud(true);upgrades()}})
+  onMany('power',buyPower);refreshStore()
+  onMany('buy',v=>{
+    if(remote('buy',+v))return
+    if(G.upgrade(p.id,+v)){
+      save();hud(true);upgrades();upgradeNotice(+v)
+    }
+  })
+  $('content').scrollTop=keep
   bind('applyUp',()=>hide())
 }
 function rankModal(){
@@ -850,7 +905,7 @@ function ordersHUD(){
   const label=G.capital(target.i)?tx('수도 공략','Capital'):p.chain?tx('콤보 잇기','Chain'):tx('추천 공격','Attack')
   const t=W.cells[target.i]
   const reward=G.capital(target.i)?tx('진영 흡수','Annex'):t.spec==='mine'?tx('금광','Mine'):t.spec==='range'?tx('궁수탑','Tower'):t.spec==='fort'?tx('요새','Fort'):'+'+(t.city?6:3)+' G'
-  set('strike',ico(0)+'<span><small>'+label+' · '+reward+'</small><b>'+esc(W.cells[target.i].name[pref.lang])+'</b></span><strong>'+target.n+' <i>vs</i> '+target.def+'</strong>')
+  set('strike',forge(1)+'<span><small>'+label+' · '+reward+'</small><b>'+esc(W.cells[target.i].name[pref.lang])+'</b></span><strong>'+target.n+' <i>vs</i> '+target.def+'</strong>')
 }
 function guardFeedback(){
   effect('block',G.me.home);message(tx('수도 수비 강화! 2초간 방어력 +80%','Capital reinforced! +80% defense for 2s'),1700)
@@ -936,12 +991,14 @@ function hud(force=false){
   const button=(key,sprite,title,detail,cls='')=>{
     set(key,sprite+'<div>'+title+'<small>'+detail+'</small></div>');$(key).className='order '+cls
   }
-  button('train',heroArt(p.hero),tx('모병 +8','Recruit +8'),tx('18 골드','18 gold'),p.coins>=18?'':'disabled')
-  button('up',badge(5),tx('전술 상점','Tactics'),Math.floor(p.coins)+tx(' 골드',' gold'),'upgrade-action')
+  const base=p.waypoints?.[0],town=G.own[base]===p.id?base:p.home
+  const slots=Math.max(0,Math.min(8,99-G.arm[town]-G.incoming(town,p.id)))
+  button('train',forge(0),tx('모병 +','Hire +')+slots,tx('18 골드','18 gold'),p.coins>=18?'':'disabled')
+  button('up',forge(8),tx('전술 상점','Tactics'),Math.floor(p.coins)+tx(' 골드',' gold'),'upgrade-action')
   $('up').classList.toggle('available',p.level.some((_,k)=>cost(p,k)<=p.coins)||powers.some(v=>canBuy(p,v)))
-  button('autoB',ico(0),tx('자동 진격','Auto'),G.auto?'ON':'OFF',G.auto?'active':'')
+  button('autoB',forge(6),tx('자동 진격','Auto'),G.auto?'ON':'OFF',G.auto?'active':'')
   $('autoB').setAttribute('aria-pressed',String(G.auto))
-  button('sendB',ico(6),tx('출정 비율','Send'),G.half?tx('절반','Half'):tx('전부','All'),'highlight')
+  button('sendB',forge(4),tx('출정 비율','Send'),G.half?tx('절반','Half'):tx('전부','All'),'highlight')
 }
 function frame(now){
   if(popup==='codex')previewTroop(now)

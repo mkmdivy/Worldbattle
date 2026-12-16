@@ -689,3 +689,32 @@ test('Banner tiers align with rush thresholds and cap at gold',async()=>{
   assert.deepEqual([0,2,3,4,5,7,8,50].map(n=>mastery(n).rank),[0,0,1,1,2,2,3,3])
   assert.deepEqual([0,3,5,8].map(n=>mastery(n).next),[3,5,8,null])
 })
+
+const {preview,standing,supplyPlan}=await import(new URL('pulse.mjs',root))
+test('Store projections match simulation under renown, temporary buffs and full towns',()=>{
+  for(let k=0;k<3;k++){
+    const g=match(),p=g.me;p.coins=2000
+    for(const key of ['chest','crown','banner','wall'])assert.ok(spend(g,0,key))
+    g.arm[p.home]=45
+    const before=preview(g,p)
+    assert.ok(g.upgrade(0,k))
+    near(preview(g,p).base[k],before.next[k])
+    assert.equal(p.level[k],1)
+  }
+})
+test('Resupply preview excludes reserved spaces and matches actual recruits',async()=>{
+  const {supplyTargets}=await import(new URL('campaign.mjs',root))
+  const g=match(),p=g.me;g.arm[p.home]=98;g.count()
+  const plan=supplyPlan(g,p,supplyTargets(g,0)),before=p.total
+  assert.ok(spend(g,0,'supply'))
+  assert.equal(p.total-before,plan.reduce((sum,t)=>sum+t.n,0))
+  assert.equal(g.arm[p.home],99)
+})
+test('Standing compares the right rival and metric after a lead change',()=>{
+  const g=match(),p=g.me
+  p.lands=10;g.players[1].lands=15
+  assert.equal(standing(g).gap,-5)
+  p.lands=20;assert.equal(standing(g).place,1);assert.equal(standing(g).gap,5)
+  g.relic=10;p.points=5;g.players[1].points=9
+  assert.equal(standing(g).gap,-4)
+})
