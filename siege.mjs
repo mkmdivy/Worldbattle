@@ -14,6 +14,13 @@ export function stats(t){
  repeat:t.kind===0&&power?5-power:0,splash:t.kind===2?power*3:0}
 }
 export const cost=(t,path=0)=>t.ranks[path]>=4?Infinity:[16,14,12][path]+t.ranks[path]*12+2*(t.level-1)
+export const forks=[['burst','bounce'],['lens','ice'],['burn','finish'],['loot','breach']]
+export function choice(t){
+ if(t.p!==0||t.level<2)return null
+ if(!t.mod)return forks[t.kind]
+ if(t.level>=4&&!t.gift)return forks[3]
+ return null
+}
 export class Siege{
  constructor(places,city=0,kind=0,save){
   this.map=places;this.events=[]
@@ -30,6 +37,7 @@ export class Siege{
     t.hp=stats(t).hp
    })
   }
+  s.ammo??=3;s.reload??=0;s.window??=-1
   this.tiles=s.tiles;this.ps=s.players
   for(const t of this.tiles){
    if(!t.ranks){
@@ -66,6 +74,25 @@ export class Siege{
   if(this.s.phase==='end'||!this.sources(i).length||this.tiles[i].ward>0)return false
   this.s.focus=this.s.focus===i?null:i;this.resume();return true
  }
+ specialize(i,key){
+  const t=this.tiles[i]
+  if(!t||this.s.phase==='end'||!choice(t)?.includes(key))return false
+  t[t.mod?'gift':'mod']=key
+  this.events.push(['up',i,0])
+  return true
+ }
+ strike(i){
+  const s=this.s,u=this.tiles[i]
+  if(!u||s.phase!=='play'||!s.ammo||u.ward>0)return false
+  const t=this.sources(i).sort((a,b)=>b.level-a.level)[0]
+  if(!t)return false
+  const perfect=s.turn<=s.window
+  s.window=-1
+  if(s.ammo===3)s.reload=20
+  s.ammo--
+  s.shots.push({a:t.id,b:i,p:0,k:t.kind,force:(perfect?2:1)*(3+Math.floor(t.level/2)),born:s.turn,due:s.turn+3,manual:true,perfect})
+  return true
+ }
  resume(){if(this.s.phase==='learn')this.s.phase='play'}
  promote(i,p=0,path=0){
   const t=this.tiles[i],player=this.ps[p]
@@ -85,12 +112,17 @@ export class Siege{
  }
  capture(t,h){
   const p=this.ps[h.p],old=t.p
-  Object.assign(t,{p:h.p,home:false,kind:p.kind,level:1,ranks:[0,0,0],volley:0,cd:4.5,ward:5})
+  Object.assign(t,{p:h.p,home:false,kind:p.kind,level:1,mod:null,gift:null,ranks:[0,0,0],volley:0,cd:4.5,ward:5})
   t.hp=stats(t).hp
-  p.gold+=old<0?5:9;p.taken++
+  const reward=(old<0?5:9)+(h.gift==='loot'?12:0)
+  p.gold+=reward
+  if(h.gift==='breach')for(const j of this.map[t.id][4]){
+   if(this.tiles[j].p!==h.p)this.s.shots.push({a:t.id,b:j,p:h.p,k:2,force:10,born:this.s.turn,due:this.s.turn+4})
+  }
+  p.taken++
   this.update()
   if(this.s.focus===t.id||this.s.focus!=null&&!this.sources(this.s.focus).length)this.s.focus=null
-  this.events.push(['take',t.id,p.id,old])
+  this.events.push(['take',t.id,p.id,old,reward])
   if(!this.groups[0].length||this.groups[p.id].length>=this.goal||this.groups.filter(a=>a.length).length===1){
    this.s.phase='end';this.s.winner=p.id
   }else if(!p.id&&p.taken===1)this.s.phase='learn'
@@ -99,6 +131,7 @@ export class Siege{
   const s=this.s
   if(s.phase!=='play')return
   s.time+=STEP;s.turn++
+  if(s.ammo<3&&--s.reload<=0){s.ammo++;s.reload=s.ammo<3?20:0}
   for(const p of this.ps){
    const own=this.groups[p.id]
    p.gold+=this.income(p.id)*STEP
@@ -121,16 +154,21 @@ export class Siege{
    const target=this.targets(t),b=stats(t)
    if(target.length){
     t.volley++
-    if(!t.p)this.events.push(['fire',t.id,t.p,t.kind])
+    if(t.mod==='lens'&&target.includes(s.focus))target.splice(1)
+    if(!t.p)this.events.push(['fire',t.id,t.p,t.kind,t.mod==='burst'?3:target.length+(b.repeat&&t.volley%b.repeat===0?1:0)])
    }
    for(const i of target){
     const flight=5+Math.min(7,Math.floor(Math.abs(this.map[t.id][2]-this.map[i][2])/14))
-    const shot={a:t.id,b:i,p:t.p,k:t.kind,force:b.attack,born:s.turn,due:s.turn+flight}
+    const shot={a:t.id,b:i,p:t.p,k:t.kind,force:t.mod==='lens'&&s.focus===i?b.attack*2:b.attack,born:s.turn,due:s.turn+flight,mod:t.mod,gift:t.gift}
+    if(t.mod==='burst'){
+     shot.force=Math.ceil(b.attack*.5)
+     for(const delay of [1,2])s.shots.push({...shot,born:s.turn+delay,due:shot.due+delay})
+    }
     s.shots.push(shot)
-    if(b.repeat&&t.volley%b.repeat===0)s.shots.push({...shot,due:shot.due+3})
+    if(b.repeat&&t.volley%b.repeat===0)s.shots.push({...shot,born:s.turn+3,due:shot.due+3})
     if(b.splash)for(const j of this.map[i][4]){
      if(this.tiles[j].p!==t.p&&this.range(t).includes(j))
-      s.shots.push({...shot,a:i,b:j,force:b.splash,born:shot.due,due:shot.due+3})
+      s.shots.push({...shot,a:i,b:j,mod:null,force:b.splash,born:shot.due,due:shot.due+3})
     }
    }
    t.cd=target.length?b.delay:.45
@@ -140,7 +178,15 @@ export class Siege{
    if(h.due>s.turn||s.phase!=='play'){s.shots.push(h);continue}
    const t=this.tiles[h.b]
    if(t.p===h.p||t.ward>0||!this.groups[h.p].length)continue
-   t.hp-=h.force;this.events.push(['hit',t.id,h.p,h.force])
+   if(h.mod==='bounce'){
+    const next=this.map[t.id][4].map(j=>this.tiles[j]).filter(u=>u.p!==h.p&&u.ward<=0).sort((a,b)=>a.hp-b.hp)[0]
+    if(next)s.shots.push({...h,a:t.id,b:next.id,mod:null,born:s.turn,due:s.turn+3})
+   }
+   if(h.mod==='ice'&&t.p>=0)t.cd+=1.2
+   if(h.mod==='burn')for(const delay of [8,16,24])s.shots.push({...h,a:t.id,mod:null,dot:true,force:3,born:s.turn+delay-1,due:s.turn+delay})
+   if(h.mod==='finish'&&t.hp<=this.max(t)*.4)h.force=t.hp
+   if(h.manual)s.window=s.turn+5
+   t.hp-=h.force;this.events.push(['hit',t.id,h.p,h.force,h.manual?(h.perfect?2:1):0])
    if(t.hp<=0)this.capture(t,h)
   }
   if(s.time>=600&&s.phase==='play'){
