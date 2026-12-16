@@ -1,4 +1,4 @@
-import {nextRelic,tickRelic,active,boost,tickCampaign,spend,clearOrder} from './campaign.mjs?v=royal1'
+import {nextRelic,tickRelic,active,boost,tickCampaign,spend,clearOrder} from './campaign.mjs?v=royal2'
 // World Battle. All gameplay is independent of the scene and DOM.
 export const MODES = {
   europe:   ['유럽','Europe',8,[-12,60,25,71]],
@@ -78,6 +78,22 @@ export function prepareBoard(board,map,voices={}){
     const cont=t.id===72?2:t.id===194?4:t.cont
     return {...t,code,cont,name:[name[1],name[0]],ground:terrain(t),spec}
   })
+  // Label repeated country placeholders as sectors, in stable west-to-east order.
+  for(const lang of [0,1]){
+    const groups=new Map()
+    for(const t of cells){
+      const label=t.name[lang]
+      if(!groups.has(label))groups.set(label,[])
+      groups.get(label).push(t)
+    }
+    for(const [label,group] of groups)if(group.length>1){
+      group.sort((a,b)=>a.x-b.x||a.y-b.y)
+      group.forEach((t,i)=>{
+        const short=lang?t.code:label==='러시아 연방'?'러시아':label
+        t.name[lang]=short+' '+String.fromCharCode(65+i)
+      })
+    }
+  }
   // Allocate each half-degree land pixel to its nearest playable hex. Longitude cells shrink toward the poles.
   let origins=[],byCell=cells.map(()=>new Map()),cache={}
   map.rle.split('|').forEach((row,y)=>{let x=0
@@ -133,6 +149,13 @@ export function marchRate(g,m){
   const cells=g.world.cells
   const duration=Math.min(3,Math.max(.66,dist(cells[m.at],cells[m.path[0]])/17.32*.91))
   return (active(g.players[m.p],'boots',g.t)?1.65:1)*(m.rush?1.5:1)*(g.perk(g.players[m.p],'horse')?1.25:1)*(g.frenzy?1.3:1)/duration
+}
+export function eta(g,m){
+  let total=(1-m.k)/marchRate(g,m)
+  for(let i=1;i<m.path.length;i++){
+    total+=1/marchRate(g,{...m,at:m.path[i-1],path:[m.path[i]]})
+  }
+  return Math.max(.1,Math.ceil(total*10)/10)
 }
 export function marchProgress(g,m,now,remainder,history){
   const remote=g.duel&&g.human>0,rate=marchRate(g,m)

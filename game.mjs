@@ -1,8 +1,8 @@
-import {expedition,direct,clearOrder,powers,spend,priceOf,contract,supplyTargets} from './campaign.mjs?v=royal1'
-import {initSound,playFx,duckVoice,preloadAudio,mix,stopVoice,voiceCue} from './audio.mjs?v=royal1'
-import {partyRoom,linkRoom,command,duelFrame,receiveFrame} from './duel.mjs?v=royal1'
-import {chainWindow,RUSH,MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs?v=royal1'
-import {BattleMap,preload,TEAM,uniform} from './map.mjs?v=royal1'
+import {expedition,direct,clearOrder,powers,spend,priceOf,contract,supplyTargets} from './campaign.mjs?v=royal2'
+import {initSound,playFx,duckVoice,preloadAudio,mix,stopVoice,voiceCue} from './audio.mjs?v=royal2'
+import {partyRoom,linkRoom,command,duelFrame,receiveFrame} from './duel.mjs?v=royal2'
+import {eta,chainWindow,RUSH,MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs?v=royal2'
+import {BattleMap,preload,TEAM,uniform} from './map.mjs?v=royal2'
 
 const $=id=>document.getElementById(id)
 const shapes={
@@ -72,7 +72,7 @@ function duelMenu(invite=''){
 }
 function connectRoom(code,host){
   disconnect()
-  const url=location.origin+location.pathname+'?v=royal1#join='+code
+  const url=location.origin+location.pathname+'?v=royal2#join='+code
   modal('wait',tx('친구 대전','Online duel'),ico(0),'<div class="duelPair">'+heroArt(0)+'<strong>VS</strong>'+heroArt(1)+'</div><p id="linkState" class="sub">'+tx('연결 중…','Connecting…')+'</p>'+
     (host?'<div id="invite" hidden><strong>'+code+'</strong><input readonly id="url" aria-label="Invite URL"><div class="joinRow"><button class="btn-blue" id="copyLink">'+tx('링크 복사','Copy link')+'</button><button class="gold" id="shareLink">'+tx('초대하기','Share')+'</button></div></div>':'')+
     '<p class="instruction">'+tx('연결이 끝날 때까지 이 창을 열어 두세요.','Keep this window open until the connection is ready.')+'</p>')
@@ -459,10 +459,16 @@ function campaignHUD(live){
   set('mission',badge(6)+'<span><b>'+job.label[pref.lang]+' '+job.value+'/'+job.goal+'</b><small>+'+job.reward+' G'+(buffs?' · '+buffs:'')+'</small></span>')
   if(!ordered)return
   const i=p.objective,path=p.waypoints||[],base=path[0],next=path[1]
-  const n=G.incoming(p.rally||G.marches.some(m=>m.p===p.id&&m.expedition===i)?i:next,p.id)
-  const desc=G.marches.some(m=>m.p===p.id&&m.expedition===i)?tx('원정대 이동 중','Expedition'):p.rally?tx('집결 중','Rallying'):G.shield(next)?tx('수도 보호 해제 대기','Waiting for shield'):n?tx('진격 중','Marching'):tx('지원 대기','Regrouping')
-  const note=n?' +'+n:base!=null?' · '+G.arm[base]+(next!=null?' vs '+G.arm[next]:''):''
-  set('routeFocus',badge(p.rally?3:7)+'<span><b>'+esc(W.cells[i].name[pref.lang])+(p.rally?'':' · '+Math.max(0,path.length-1)+tx('칸',' tiles'))+'</b><small>'+desc+note+'</small></span>')
+  const flying=G.marches.some(m=>m.p===p.id&&m.expedition===i)
+  const dest=p.rally||flying?i:next
+  const waves=G.marches.filter(m=>m.p===p.id&&m.path.at(-1)===dest)
+  const n=waves.reduce((sum,m)=>sum+m.n,0)
+  const support=G.marches.filter(m=>m.p===p.id&&m.path.at(-1)===base)
+  const moving=n?waves:support
+  const desc=flying?tx('원정대','Expedition'):p.rally?tx('집결','Rally'):G.shield(next)?tx('수도 보호','Shield'):n?tx('진격','March'):support.length?tx('지원','Support'):tx('병력 충원','Regroup')
+  const note=moving.length?' +'+moving.reduce((sum,m)=>sum+m.n,0)+' · '+Math.min(...moving.map(m=>eta(G,m))).toFixed(1)+tx('초','s'):
+    G.shield(next)?' '+Math.ceil(GRACE-G.t)+tx('초','s'):base!=null?' · '+G.arm[base]+(next!=null?' vs '+G.arm[next]:''):''
+  set('routeFocus',badge(p.rally?3:7)+'<span><b>'+esc(W.cells[i].name[pref.lang])+(p.rally||flying?'':' · '+Math.max(0,path.length-1)+tx('칸',' tiles'))+'</b><small>'+desc+note+'</small></span>')
 }
 function focusCity(i){
   if(!G.map.set.has(i))return
@@ -818,7 +824,7 @@ function setup(){
   bind('tPlay',play);bind('tCont',()=>newRound({saved:resume}));bind('arena',arena);bind('tRules',()=>rules());bind('tSettings',()=>showSettings());bind('tCodex',codex);bind('tHistory',records);bind('tSound',soundToggle)
   $('strike').onpointerdown=()=>{pressedTarget=map.offer}
   bind('strike',e=>strikeNow(e.detail?pressedTarget:map.offer));bind('stronghold',defend)
-  bind('routeFocus',()=>focusCity(G.me?.waypoints?.[1]??G.me?.objective))
+  bind('routeFocus',()=>focusCity(G.marches.some(m=>m.p===G.human&&m.expedition===G.me?.objective)?G.me.objective:G.me?.waypoints?.[1]??G.me?.objective))
   bind('routeCancel',cancelObjective)
   bind('treasure',()=>{focusCity(G.relic);if(G.me?.alive&&G.me.objective!==G.relic)order(G.relic)})
   bind('expedition',()=>{
@@ -848,7 +854,7 @@ function setup(){
     if(phase!=='battle')return
     const key=e.key.toLowerCase()
     if(key==='escape'){if(G.me?.objective!=null){cancelObjective();return}if(G.selected>=0){G.selected=-1;hud()}else showSettings(true);return}
-    if(key==='t')$('tactical').click();if(key==='f')map.home();if(key==='0')map.fit();if(key==='+'||key==='=')map.zoom(1.25);if(key==='-')map.zoom(.8)
+    if(key==='t'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)$('tactical').click();if(key==='f')map.home();if(key==='0')map.fit();if(key==='+'||key==='=')map.zoom(1.25);if(key==='-')map.zoom(.8)
     if(!G.me?.alive)return
     if(key==='d')defend()
     if(key===' '&&e.target===map.canvas)return
