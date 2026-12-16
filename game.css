@@ -528,3 +528,10 @@ dialog.wide{width:min(720px,calc(100vw - 28px))}
  #lobby .corner.right{top:8px;right:5px;flex-direction:column}
  #daily strong{font-size:14px}
 }
+
+#parade{display:block;width:144px;height:72px;margin:0;pointer-events:none}
+@media(max-height:650px){#parade{width:108px;height:54px}}
+.honorRow{display:flex;align-items:center;justify-content:center;gap:12px;margin:-7px 0 10px;background:#08203e88;border-radius:14px}
+.honor{font-size:15px;text-align:center;color:#fff4ce;line-height:1.35;padding:9px 3px}
+.honor small{display:block;color:#a8c9ec;font-size:13px}
+@media(max-width:500px){.honorRow{gap:4px}#parade{width:96px;height:48px}.honor{font-size:13px}.honor small{font-size:12px}}

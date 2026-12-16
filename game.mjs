@@ -1,10 +1,11 @@
+import {soldier,standard,mastery} from './parade.mjs?v=parade1'
 import {dayKey,dailyMatch,decision,choose,score,picks,medals,medal,record} from './blitz.mjs?v=sprint1'
 let pace=null,lesson=0
 import {expedition,direct,clearOrder,powers,spend,priceOf,contract,supplyTargets} from './campaign.mjs?v=sprint1'
 import {initSound,playFx,duckVoice,preloadAudio,mix,stopVoice,voiceCue} from './audio.mjs?v=sprint1'
 import {partyRoom,linkRoom,command,duelFrame,receiveFrame} from './duel.mjs?v=sprint1'
 import {eta,chainWindow,RUSH,MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs?v=sprint1'
-import {BattleMap,preload,TEAM,uniform} from './map.mjs?v=sprint1'
+import {BattleMap,preload,TEAM,uniform} from './map.mjs?v=parade1'
 
 const $=id=>document.getElementById(id)
 const shapes={
@@ -42,6 +43,8 @@ const specText=(type)=>({range:tx('궁수탑','Archer tower'),fort:tx('요새','
 const roleText=type=>({range:tx('주변 2칸 원거리 지원','Ranged support within 2 tiles'),fort:tx('방어력 +23%','Defense +23%'),mine:tx('초당 골드 +0.21','+0.21 gold/s'),wild:tx('기본 병력 생산','Recruits infantry')})[type]
 const savePref=()=>store('pref',pref)
 let W,map,G=null,booted=false,popup='',resume=null,phase='lobby',paused=true,lastTime=0,acc=0,endAt=0,queueBonus=null,placing=null,msgUntil=0,tipUntil=0,welcomeEnd=0,history=read('history',[]),menuOptions=null,heroIndex=0,rareOnly=false,ctx=null,voiceAt=-1e9,rollback=null,readyAt=0,saveError=false,languageReturn=null
+const honors=read('honors',{})
+for(const h of history)if(realms[h.hero])honors[h.hero]=Math.max(honors[h.hero]||0,h.best||0)
 const unlocked=new Set(read('unlocked',[]))
 let lastUI=0,lastSaved=0
 let noticeTimer
@@ -74,7 +77,7 @@ function duelMenu(invite=''){
 }
 function connectRoom(code,host){
   disconnect()
-  const url=location.origin+location.pathname+'?v=sprint1#join='+code
+  const url=location.origin+location.pathname+'?v=parade1#join='+code
   modal('wait',tx('친구 대전','Online duel'),ico(0),'<div class="duelPair">'+heroArt(0)+'<strong>VS</strong>'+heroArt(1)+'</div><p id="linkState" class="sub">'+tx('연결 중…','Connecting…')+'</p>'+
     (host?'<div id="invite" hidden><strong>'+code+'</strong><input readonly id="url" aria-label="Invite URL"><div class="joinRow"><button class="btn-blue" id="copyLink">'+tx('링크 복사','Copy link')+'</button><button class="gold" id="shareLink">'+tx('초대하기','Share')+'</button></div></div>':'')+
     '<p class="instruction">'+tx('연결이 끝날 때까지 이 창을 열어 두세요.','Keep this window open until the connection is ready.')+'</p>')
@@ -220,7 +223,7 @@ function dailyResult(){
   store('dailySave',null)
   const tier=medal(points),title=medalNames()[tier],delta=points-(old?.best||0)
   const banner=old&&delta>0?tx('최고 기록 경신!','New personal best!'):tx('속공전 결과','Blitz results')
-  const share='World Battle · '+day+' · '+title+' · '+points+tx('점',' pts')+' · ×'+(p.best||0)+'\n'+location.origin+location.pathname+'?v=sprint1#daily'
+  const share='World Battle · '+day+' · '+title+' · '+points+tx('점',' pts')+' · ×'+(p.best||0)+'\n'+location.origin+location.pathname+'?v=parade1#daily'
   modal('result',banner,badge(4),'<div class="endScore tier'+tier+'"><b>'+title+'</b><strong>'+points+'</strong><small>'+tx('최고점 ','Best ')+best.best+' · '+(tier===3?tx('최고 등급 달성','Top medal earned'):tx('다음 메달까지 ','Next medal in ')+(medals[tier]-points))+'</small></div>'+
     stats([[p.took,tx('점령','Captures')],[p.maxLands,tx('최대 영토','Peak lands')],[p.best||0,tx('최고 콤보','Best combo')]])+
     '<div class="draftSummary">'+g.blitz.choices.map((n,k)=>'<span>'+badge(picks[k][n][0])+picks[k][n][1+pref.lang]+'</span>').join('')+'</div>'+
@@ -244,9 +247,17 @@ function blitzHud(){
   $('timer').classList.toggle('ahead',delta>0)
 }
 
+function colors(hero){
+  const best=Number(honors[hero])||0,{rank,next,color}=mastery(best)
+  const name=[tx('기본','Recruit'),tx('청동 군기','Bronze banner'),tx('은빛 군기','Silver banner'),tx('황금 군기','Gold banner')][rank]
+  return '<div class="honor"><strong style="color:'+(color||'#bcd8ef')+'">'+name+'</strong> · '+tx('최고 콤보 ×','Best combo ×')+best+
+    '<small>'+(next?tx(next+'콤보 달성 시 다음 군기 획득','Reach ×'+next+' to unlock the next banner'):tx('최고 등급 달성','All banners earned'))+'</small></div>'
+}
 function logResult(){
   const p=G.me
   if(!p)return
+  honors[p.hero]=Math.max(honors[p.hero]||0,p.best||0)
+  store('honors',honors)
   history.unshift({daily:G.blitz?score(p):null,hero:p.hero,code:p.code,win:G.winner===p.id,lands:p.lands,t:G.t,region:G.region,best:p.best||0,duel:!!G.duel})
   history=history.slice(0,40);store('history',history)
 }
@@ -356,6 +367,7 @@ function modal(id,title,im,body,foot='',wide=false){
   popup=id
   const dlg=$('modal');dlg.classList.toggle('wide',wide)
   $('modalTitle').textContent=title;$('modalIcon').innerHTML=im
+  if(id==='result'&&G.me)body+=colors(G.me.hero)
   $('content').innerHTML=body;$('foot').innerHTML=foot
   $('close').hidden=id==='result'
   if(!dlg.open){rollback=document.activeElement;dlg.showModal()}
@@ -459,8 +471,22 @@ function heroDetails(idx,code){
   return '<div class="commander">'+heroArt(idx)+'<div><h3>'+esc(c.name[pref.lang])+' <small>'+esc(h[1+pref.lang])+'</small></h3><p>'+(c.rare?'★ ':'')+perk+'</p>'+(v?'<button class="quote" data-voice="'+c.code+'">'+icon('sound')+'<span dir="auto">'+esc(v[1])+'</span></button>':'')+'</div></div>'
 }
 function voices(){onMany('voice',code=>speak(code,true))}
+function previewTroop(now){
+  const cv=$('parade')
+  if(!cv)return
+  const step=pref.motion?Math.floor(now/39):3
+  if(cv.step===step&&cv.hero===heroIndex)return
+  cv.step=step;cv.hero=heroIndex
+  const c=cv.getContext('2d')
+  c.clearRect(0,0,240,120)
+  for(const [x,y,size,delay] of [[48,58,77,5],[188,58,77,8],[118,61,110,0]]){
+    c.fillStyle='#07132788';c.beginPath();c.ellipse(x,y+size*.39,size*.38,size*.075,0,0,Math.PI*2);c.fill()
+    if(!delay)standard(c,x,y,size,honors[heroIndex],false,step)
+    soldier(c,heroIndex,step+delay,x,y,size)
+  }
+}
 function codex(){
-  let body='<div id="heroPreview">'+heroDetails(heroIndex)+'</div><div class="codex-top"><div class="seg"><button data-filter="all" class="'+(!rareOnly?'on':'')+'">'+tx('전체','All')+'</button><button data-filter="rare" class="'+(rareOnly?'on':'')+'">'+tx('슈퍼 국가','Rare nations')+'</button></div><span class="sub">'+tx('발견 ','Found ')+unlocked.size+' / '+realms.length+'</span></div><div class="heroes">'
+  let body='<div id="heroPreview">'+heroDetails(heroIndex)+'</div><div class="honorRow"><canvas id="parade" aria-hidden="true" width="240" height="120"></canvas><div id="honorStats">'+colors(heroIndex)+'</div></div><div class="codex-top"><div class="seg"><button data-filter="all" class="'+(!rareOnly?'on':'')+'">'+tx('전체','All')+'</button><button data-filter="rare" class="'+(rareOnly?'on':'')+'">'+tx('슈퍼 국가','Rare nations')+'</button></div><span class="sub">'+tx('발견 ','Found ')+unlocked.size+' / '+realms.length+'</span></div><div class="heroes">'
   realms.forEach((h,i)=>{
     const card=W.cards[h[0]]
     if(rareOnly&&!card.rare)return
@@ -468,7 +494,7 @@ function codex(){
   })
   body+='</div><p class="instruction">'+tx('첫 출전으로 지휘관을 발견합니다. 도감에는 복장의 모티브가 된 대표 국가가 표시되며, 일부 국가는 같은 병종을 공유합니다. 슈퍼 국가는 세계전 특별 추첨에서 각각 0.1% 확률로 등장합니다.','Start with a commander to discover them. Each entry shows one representative nation. Several origins share a character. Each rare origin has a 0.1% bonus chance in World mode.')+'</p>'
   modal('codex',tx('지휘관 도감','Commander collection'),ico(1),body,'',true);voices()
-  onMany('hero',(v,el)=>{heroIndex=+v;$('heroPreview').innerHTML=heroDetails(heroIndex);document.querySelectorAll('.hero-card').forEach(e=>e.classList.toggle('selected',el===e));voices();$('content').scrollTo({top:0,behavior:pref.motion?'smooth':'instant'})})
+  onMany('hero',(v,el)=>{heroIndex=+v;$('heroPreview').innerHTML=heroDetails(heroIndex);$('honorStats').innerHTML=colors(heroIndex);document.querySelectorAll('.hero-card').forEach(e=>e.classList.toggle('selected',el===e));voices();$('content').scrollTo({top:0,behavior:pref.motion?'smooth':'instant'})})
   onMany('filter',k=>{rareOnly=k==='rare';heroIndex=rareOnly?24:0;codex()})
 }
 const stats=items=>'<div class="stats">'+items.map(([v,k])=>'<div><strong>'+esc(v)+'</strong><small>'+k+'</small></div>').join('')+'</div>'
@@ -574,7 +600,7 @@ function rankModal(){
 }
 function personal(){
   const p=G.me;if(!p)return
-  const body=heroDetails(p.hero,p.code)+stats([[p.total,tx('병력','Troops')],[p.lands,tx('영토','Lands')],[p.took,tx('점령','Captures')]])+'<p class="sub">'+tx('금광 '+p.mines+' · 궁수탑 '+p.towers+' · 요새 '+p.forts,'Mines '+p.mines+' · Towers '+p.towers+' · Forts '+p.forts)+'</p><p class="intro">'+tx('수도','Capital')+' · '+esc(W.cells[p.capital].name[pref.lang])+(p.boost?tx(' · 생산 두 배',' · Double recruits'):'')+'</p>'
+  const body=heroDetails(p.hero,p.code)+colors(p.hero)+stats([[p.total,tx('병력','Troops')],[p.lands,tx('영토','Lands')],[p.took,tx('점령','Captures')]])+'<p class="sub">'+tx('금광 '+p.mines+' · 궁수탑 '+p.towers+' · 요새 '+p.forts,'Mines '+p.mines+' · Towers '+p.towers+' · Forts '+p.forts)+'</p><p class="intro">'+tx('수도','Capital')+' · '+esc(W.cells[p.capital].name[pref.lang])+(p.boost?tx(' · 생산 두 배',' · Double recruits'):'')+'</p>'
   modal('personal',tx('내 왕국','My kingdom'),ico(5),body,'<button class="gold" id="capitalBtn">'+tx('수도로 이동','Find capital')+'</button>');voices()
   bind('capitalBtn',()=>{hide();map.home()})
 }
@@ -597,7 +623,7 @@ function newRound({daily=null,duel=null,saved=null,spawn=null,bonus=null,watch=p
   G.emit=onEvent;G.selected=-1;$('match').classList.remove('rushing');delete $('combo').dataset.key
   $('lobby').hidden=true;$('match').hidden=false;$('welcome').hidden=true
   $('status').textContent='';$('prompt').textContent='';$('combo').hidden=true;$('notice').textContent=''
-  alarmAt=-Infinity;lastThreat=0;map.set(G,true,!saved);syncLobby()
+  alarmAt=-Infinity;lastThreat=0;map.set(G,true,!saved);map.honor=honors[G.me?.hero]||0;syncLobby()
   if(G.me?.alive){
     const p=G.me,c=W.cards[p.code];unlocked.add(p.hero);store('unlocked',[...unlocked])
     const line=c.voice?.[1]||realms[p.hero][pref.lang+1]
@@ -673,15 +699,22 @@ function onEvent(e){
     if(e.n){effect('send',e.i);message(W.cells[e.i].name[pref.lang]+tx(' 연속 출정!',' · Follow-up!'),700)}
     else message(tx('예약 종료 · 출정할 수 없습니다.','Follow-up unavailable.'),1100)
   }
-  
+
   if(e.type==='support'&&e.id===me)effect('support',e.i)
   if(e.type==='depart'&&e.m.p===me&&e.m.auto)effect('send',e.m.at)
   if(e.type==='capture'){
     if(e.p===me){
-      if(e.chain&&[3,5,8].includes(e.chain))showMilestone(e.chain)
+      if(e.chain&&[3,5,8].includes(e.chain)){
+        showMilestone(e.chain)
+        if(e.chain>map.honor){
+          map.honor=honors[G.me.hero]=e.chain
+          store('honors',honors)
+          hint(tx(({3:'청동',5:'은빛',8:'황금'})[e.chain]+' 군기 획득!',({3:'Bronze',5:'Silver',8:'Gold'})[e.chain]+' banner unlocked!'),2400)
+        }
+      }
       effect(e.gold||e.oldCap?'breakthrough':e.chain>1?'chain':'coin',e.i)
       feedback(e)
-      if(e.chain){$('welcome').hidden=true;hint('',0);$('status').textContent=''}
+      if(e.chain){$('welcome').hidden=true;if(![3,5,8].includes(e.chain))hint('',0);$('status').textContent=''}
       if(lesson===1&&!e.auto){
         lesson=2;hint(tx('2/3  내 땅을 눌러 병력을 모으세요','2/3  Tap your own land to rally troops'),9500)
       }
@@ -889,6 +922,7 @@ function hud(force=false){
   button('sendB',ico(6),tx('출정','Send'),G.half?tx('절반','Half'):tx('전부','All'),'highlight')
 }
 function frame(now){
+  if(popup==='codex')previewTroop(now)
   const dt=Math.max(0,Math.min(.4,(now-lastTime)/1000));lastTime=now
   if(G?.duel&&phase==='battle'&&popup==='upgrades'&&now-lastUI>=280){lastUI=now;refreshStore()}
   if(phase==='battle'&&G&&!paused&&now>=readyAt&&(!G.duel||room?.host)){
@@ -979,6 +1013,7 @@ async function boot(){
     W=prepareBoard(board,grid,voices);map=new BattleMap($('board'),W,grid,order)
     resume=Match.restore(W,read('save'));booted=true;setup();syncLobby()
     if(location.hash==='#daily')$('daily').click()
+    if(location.hash==='#parade'){heroIndex=4;codex()}
     if(/^#join=[A-Z2-9]{10}$/.test(location.hash))duelMenu(location.hash.slice(6))
     requestAnimationFrame(frame)
   }catch(err){
