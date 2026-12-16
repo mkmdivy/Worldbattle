@@ -2,12 +2,12 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>World Battle · Frontiers</title>
-<meta name="theme-color" content="#122d35"><link rel="icon" href="art/helm.png">
+<meta name="theme-color" content="#122d35"><link rel="icon" href="art/town.png">
 <script>if(/^#(daily|join=|parade)/.test(location.hash))location.replace('classic.html'+location.search+location.hash)</script>
-<link rel="stylesheet" href="atlas.css?v=4">
+<link rel="stylesheet" href="sea.css?v=5">
 </head><body>
 <header>
-<div class="brand"><svg viewBox="0 0 42 46" width="38" fill="#ffc763"><path d="M4 3h4v40H4zM10 5h30l-9 10 9 10H10z"/><path d="m19 8 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#17303a"/></svg>World Battle</div>
+<div class="brand" role="button" tabindex="0"><svg viewBox="0 0 42 46" width="38" fill="#ffc763"><path d="M4 3h4v40H4zM10 5h30l-9 10 9 10H10z"/><path d="m19 8 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#17303a"/></svg>World Battle</div>
 <button id="menu">Asia ▾</button><b id="score"></b>
 <span id="timer"></span><div id="gold"></div><button id="speed">1×</button><button id="pause">Ⅱ</button>
 <button id="lang">한국어</button><button id="help">?</button>
@@ -22,6 +22,13 @@
 <article><div id="info"></div><div id="actions"></div><div id="foot"></div></article>
 <div id="bottom"><button id="auto"></button><button id="focus"></button></div>
 </aside></main>
+<div id="title">
+<canvas id="sky"></canvas>
+<div class="top"><button id="titleLang">한국어</button><button id="titleHelp">?</button></div>
+<div class="logo"><div class="crest"><i></i><svg viewBox="0 0 29 18" fill="#ffca42" shape-rendering="crispEdges"><path d="M1 3h4v3h3v2h3V5h2V1h3v4h2v3h3V6h3V3h4v5h-2v8H3V8H1Z" stroke="#26223c" stroke-width="2"/><path d="M5 10h19v2H5Z" fill="#fff5ac"/></svg><i></i></div><div class="word">WORLD</div><div class="word second">BATTLE</div><div class="subtitle">FRONTIERS</div></div>
+<div class="start"><button id="enter" disabled>PLAY</button><button id="pick">Choose map</button></div>
+<div class="credits">v5.0</div>
+</div>
 <dialog><button id="close" aria-label="Close">×</button><div id="content"></div></dialog>
-<script type="module" src="atlas.mjs?v=4"></script>
+<script type="module" src="atlas.mjs?v=5"></script>
 </body></html>

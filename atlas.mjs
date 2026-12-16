@@ -1,7 +1,9 @@
 import {prepareBoard,MODES} from './engine.mjs?v=front1'
 import {Realm,research} from './realms.mjs?v=4'
 import {level,sum} from './frontier.mjs?v=4'
-import {Chart,colors,type,loadArt} from './chart.mjs?v=4'
+import {Chart,colors,type,loadArt} from './chart.mjs?v=5'
+import {horizon} from './horizon.mjs?v=5'
+horizon(document.getElementById('sky'))
 import {sources,events,traits,jobs,cities} from './gazette.mjs?v=4'
 const $=id=>document.getElementById(id),dlg=document.querySelector('dialog'),article=document.querySelector('article')
 const data=k=>fetch('data/'+k+'.json').then(r=>r.json())
@@ -43,35 +45,43 @@ function tutorial(){
  const p=g.me
  if(s.phase==='end')return s.winner===0?L('Victory','승리'):city(g.ps[s.winner].home)+L(' wins',' 승리')
  if(paused)return L('Paused  ·  Press ▶ to resume','일시정지 · ▶ 재개')
- if(!p)return L('Choose a capital, then raise your flag.','시작할 땅을 고른 뒤 본진을 세우세요.')
- if(s.phase==='aim')return L('Pick your first march. The clock starts on your order.','첫 출정지를 고르세요. 명령을 내리면 시간이 흐릅니다.')
- if(s.phase==='choice')return L('First capture. Upgrade or pick a new target.','첫 점령 · 강화하거나 다음 목표를 고르세요.')
+ if(!p)return L('Tap the map to choose your capital','시작할 땅을 고르세요')
+ if(s.phase==='aim')return L('Choose your first target','첫 출정지를 고르세요')
+ if(s.phase==='choice')return L('Upgrade or march on','첫 점령! 강화 또는 진격')
  if(performance.now()<until)return message
  if(p.target!=null)return L('Marching on ','진격 중 · ')+city(p.target)
  if(!p.auto)return L('Select a border tile or turn on Auto.','국경을 누르거나 자동 진격을 켜세요.')
- return L('Auto march  ·  Select a tile to focus.','자동 진격 중 · 땅을 누르면 목표를 정할 수 있습니다.')
+ return ''
 }
 function header(){
  const p=g.me,playing=s.phase==='play',end=s.phase==='end'
  document.documentElement.lang=L('en','ko');document.title=L('World Battle · Frontiers','세계 땅따먹기 · 영토전')
+ $('titleLang').textContent=L('한국어','EN')
+ $('enter').textContent=p?L('CONTINUE','이어하기'):L('PLAY','게임 시작')
+ $('pick').textContent=p?L('New game','새 게임'):L('Map   ·   ','전장   ·   ')+MODES[s.key][1-lang]+'  ▾'
+ $('enter').disabled=false
  $('menu').textContent=MODES[s.key][1-lang]+' ▾'
  $('lang').textContent=L('한국어','EN')
  $('score').textContent=(p?g.owned(p).length:0)+' / '+g.goal+L(' lands',' 지역')
  $('gold').innerHTML='◆ '+Math.floor(p?.gold||0)+' G'+minor('+'+fixed(p?g.income(p):0)+L('/s','/초'))
  $('speed').textContent=speed+'×';$('pause').textContent=paused?'▶':'II';$('pause').disabled=!playing
  $('pause').setAttribute('aria-label',paused?L('Resume','재개'):L('Pause','일시정지'))
- $('local').textContent=L('Province','영토');$('study').textContent=L('Research ','연구 ')+(p?.study.length||0)+'/12';$('history').textContent=L('Ledger','기록')
+ $('local').textContent=L('Province','영토');$('study').textContent=L('Tech ','연구 ')+(p?.study.length||0)+'/12';$('history').textContent=L('Ledger','기록')
  ;['local','study','history'].forEach((id,i)=>$(id).className=i===tab?'active':'')
  $('study').classList.toggle('ready',g.ready())
  $('bottom').hidden=!p||end
- $('auto').textContent=s.phase==='choice'?L('Resume auto','자동 진격 시작'):p?.auto?L('Auto · On','자동 진격 켜짐'):L('Auto · Off','자동 진격 꺼짐')
- $('auto').className=p?.auto?'active':''
- $('focus').textContent=p?.target!=null?L('Cancel order','명령 취소'):L('Find capital','본진으로')
+ $('auto').textContent=s.phase==='choice'?L('Auto march','자동 진격'):p?.auto?L('Auto · On','자동 진격 켜짐'):L('Auto · Off','자동 진격 꺼짐')
+ $('auto').className=s.phase==='choice'?'primary':p?.auto?'active':''
+ $('focus').textContent=p?.target!=null?L('Stop orders','출정 중지'):L('Capital','본진으로')
  $('notice').textContent=tutorial()
+ document.body.dataset.phase=s.phase
+ document.body.dataset.panel=tab===0?(g.tiles[sel].state?'foreign':'province'):'detail'
+ $('close').setAttribute('aria-label',L('Close','닫기'))
  $('timer').textContent=clock(Math.max(0,900-s.time))
  const list=stand(),signature=[lang,s.phase,...list.map(({p,n})=>p.id+'-'+n)].join()
  if($('ladder').dataset.sig!==signature){
   $('ladder').dataset.sig=signature
+  $('ladder').hidden=!p
   $('ladder').innerHTML=p?list.map(({p,n})=>'<button data-id="'+p.home+'">'+dot(p.id)+(p.id?city(p.home):L('You','나'))+' <b>'+n+'</b></button>').join(''):'<span class="edition">FRONTIERS　/　04</span>'
   for(const a of $('ladder').querySelectorAll('[data-id]'))a.onclick=()=>select(+a.dataset.id,true)
  }
@@ -112,10 +122,10 @@ function province(){
  const p=g.me,t=g.tiles[sel],a=g.stat(t),own=t.p===0,cap=g.capital(t),tr=traits[t.trait],f=t.state
  const phase=s.phase,choosing=phase==='choice',img=!p||cap?5:type(t)
  const top=!p?L('Starting capital','출발지'):f?cities[f.kind][lang]:t.p<0?L('Unclaimed','미점령'):city(g.ps[t.p].home)+' · '+(cap?L('Capital','본진'):jobs[t.job][lang])+' Lv.'+a.lv
- $('info').innerHTML='<div class="summary"><div>'+tag(top)+'<h1>'+city(sel)+'</h1>'+minor(tr[lang]+' · '+tr[lang+2])+'</div><div class="pic" style="background-image:url(art/cities.webp);background-position:'+img%3*50+'% '+Math.floor(img/3)*50+'%"></div></div>'
+ $('info').innerHTML='<div class="summary"><div>'+tag(top)+'<h1>'+city(sel)+'</h1>'+minor(tr[lang]+' · '+tr[lang+2])+'</div></div>'
  if(!p){
-  add(L('Raise your flag','본진 건설'),L('First tower is free','첫 타워 무료'),'→',()=>{g.place(sel);select(sel,true)},'primary')
-  $('foot').innerHTML=L('Hold ','영토 ')+g.goal+L(' lands or take every rival capital.','곳 확보 또는 상대 본진 전부 점령')+quote(0)
+  add(L('Set capital','본진 건설'),L('Free capital','무료 건설'),'→',()=>{g.place(sel);select(sel,true)},'primary')
+  $('foot').innerHTML=L('Hold ','영토 ')+g.goal+L(' lands or take every rival capital.','곳 확보 또는 상대 본진 전부 점령')
   return
  }
  if(own){
@@ -124,17 +134,17 @@ function province(){
    const around=g.routes(t,p).map(r=>g.tiles[r.at(-1)]).filter(d=>d.p<0&&!d.state)
    if(phase==='aim')for(const [k,d] of around.entries()){
     const item=traits[d.trait]
-    add(city(d.id),item[lang]+' · '+item[lang+2],L('March','출정')+' →',()=>order(d.id),k?'':'primary')
+    add(city(d.id),item[lang]+' · '+item[lang+2],g.defend(d)+' →',()=>order(d.id),k?'':'primary')
    }
-   if(choosing) add(L('Continue the march','자동 진격 시작'),L('Towers recruit and advance on their own.','모든 타워가 알아서 모병하고 진격합니다.'),'→',()=>{p.auto=true;s.phase='play'},'primary')
+   
   }
   if(phase!=='aim'){
    if(!t.job&&level(t)>=3)jobs.slice(1).forEach((job,i)=>add(job[lang],job[2+lang],L('Choose','특화'),()=>g.specialize(t,i+1),'primary'))
    for(let k=0;k<3;k++){
     const u={...t,up:t.up.map((v,j)=>v+Number(j===k))},next=g.stat(u),price=g.cost(t,k)
-    const title=[L('Recruitment','모병'),L('Reach','사거리'),L('Revenue','수입')][k]
+    const title=[L('Recruit','모병'),L('Reach','사거리'),L('Income','수입')][k]
     const before=[fixed(a.rate),a.range,fixed(a.income)],after=[fixed(next.rate),next.range,fixed(next.income)]
-    const button=add(title,before[k]+' → '+after[k]+(cap&&k!==1?L(' · +1 reach',' · 사거리 +1'):''),price+' G',()=>{
+    const button=add(title,before[k]+' → '+after[k]+(cap&&k!==1?L(' · +1 R',' · 사거리 +1'):''),price+' G',()=>{
      if(g.up(t,k)){flash(title+' · '+after[k]);if(choosing){s.phase='play';p.auto=true}}
     },'',p.gold<price)
     button.onpointerenter=()=>peek=k+1;button.onpointerleave=()=>peek=0
@@ -146,7 +156,7 @@ function province(){
   $('info').innerHTML+=row([r.guard,L('Defence','방어력')],[r.attack,L('Available','동원 가능')],f?[Math.floor(f.vault)+' G',L('Vault','국고')]:[r.src.length,L('In reach','지원 거점')])
   if(r.src.length&&!locked&&p.target!==sel){
    const loss=L('Est. first losses ≈ ','첫 교전 예상 손실 약 ')+r.loss+L(' troops','명')
-   add(p.target===sel?L('Cancel order','명령 취소'):f?L('Lay siege','공성'):L('March here','이곳으로 출정'),r.attack<3?L('Waiting for recruits','모병 대기'):loss,r.attack>r.guard?'→':L('Risk','위험'),()=>p.target===sel?p.target=null:order(sel),'primary')
+   add(p.target===sel?L('Stop orders','출정 중지'):f?L('Lay siege','공성'):L('March here','이곳으로 출정'),r.attack<3?L('Waiting for recruits','모병 대기'):loss,r.attack>r.guard?'→':L('Risk','위험'),()=>p.target===sel?p.target=null:order(sel),'primary')
    $('foot').innerHTML=minor(L('Before support fire and new recruits.','지원 사격과 추가 모병 전 기준'))
   }else if(p.target===sel){
    const n=sum(s.army.filter(m=>m.p===0&&m.path.at(-1)===sel),m=>m.n)
@@ -196,12 +206,12 @@ function draw(){
  }else province()
 }
 function menu(){
- $('content').innerHTML=tag('World Battle / 04')+'<h2>'+L('New campaign','새 게임')+'</h2><div class="grid"><select id="region">'+Object.entries(MODES).map(([k,v])=>'<option value="'+k+'" '+(k===s.key?'selected':'')+'>'+v[1-lang]+'</option>').join('')+'</select>'+minor(L('Starting over replaces this campaign.','새로 시작하면 현재 판이 초기화됩니다.'))+btn(L('Start over','새로 시작'),'','→','primary')+'<a href="classic.html">'+L('Classic & multiplayer','기존 전투 · 친구 대전')+' ↗</a><a href="defense.html">'+L('Tower Defense v3 · Korean','타워 디펜스 v3')+' ↗</a></div>'
- $('content').querySelector('button').onclick=()=>{start($('region').value);dlg.close()};dlg.showModal()
+ $('content').innerHTML=tag('World Battle / 05')+'<h2>'+L('New campaign','새 게임')+'</h2><div class="grid"><select id="region">'+Object.entries(MODES).map(([k,v])=>'<option value="'+k+'" '+(k===s.key?'selected':'')+'>'+v[1-lang]+'</option>').join('')+'</select>'+minor(L('Starting over replaces this campaign.','새로 시작하면 현재 판이 초기화됩니다.'))+btn(L('Start over','새로 시작'),'','→','primary')+'<a href="classic.html">'+L('Classic & multiplayer','기존 전투 · 친구 대전')+' ↗</a><a href="defense.html">'+L('Tower Defense v3 · Korean','타워 디펜스 v3')+' ↗</a></div>'
+ $('content').querySelector('button').onclick=()=>{start($('region').value);dlg.close();$('title').hidden=true};dlg.showModal()
 }
 $('menu').onclick=menu
 $('help').onclick=()=>{
- $('content').innerHTML=tag('World Battle / 04')+'<h2>'+L('Field guide','게임 방법')+'</h2>'+[
+ $('content').innerHTML=tag('World Battle / 05')+'<h2>'+L('Field guide','게임 방법')+'</h2>'+[
  L('Pick a capital and a first target. The map pauses after your first capture. Every new province raises its own troops.','본진과 첫 출정지를 고르세요. 첫 점령 뒤에는 시간이 멈춥니다. 점령지는 자동으로 병력을 모읍니다.'),
  L('Numbers show troops plus guard. A march wins if it arrives stronger. White borders show targets within reach. Each capital upgrade extends reach. Level 3 unlocks support fire and a free speciality.','지도 숫자는 병력과 방어의 합입니다. 도착한 병력이 이 수를 넘으면 점령합니다. 흰 테두리는 사거리 안의 목표입니다. 본진은 강화할 때마다 사거리가 늘고 3레벨부터 지원 사격과 특화가 열립니다.'),
  L('Auto skips the amber city-states. Buy passage, trade or order a siege. Deposits belong to the conqueror if a bank falls. A trailing realm with at most three lands and two surviving rivals can sign a pact.','자동 진격은 황토색 중립국을 건너뜁니다. 통행권을 사거나 거래하거나 직접 공성할 수 있습니다. 은행이 함락되면 예금은 점령자에게 넘어갑니다. 경쟁국이 둘 이상이고 선두보다 뒤처진 3개 영토 이하의 세력은 동맹을 맺을 수 있습니다.'),
@@ -222,8 +232,16 @@ $('plus').onclick=()=>board.zoom(1.25)
 $('minus').onclick=()=>board.zoom(.8)
 ;['local','study','history'].forEach((id,i)=>$(id).onclick=()=>{tab=i;article.scrollTop=0;peek=0;draw()})
 window.onpagehide=save;document.onvisibilitychange=()=>{if(document.hidden){save();if(s.phase==='play')paused=true}}
+$('titleLang').onclick=$('lang').onclick
+$('titleHelp').onclick=$('help').onclick
+$('enter').onclick=()=>{$('title').hidden=true;paused=false;dirty='';last=0;draw()}
+$('pick').onclick=menu
+const returnTitle=()=>{save();$('title').hidden=false}
+document.querySelector('.brand').onclick=returnTitle
+document.querySelector('.brand').onkeydown=e=>{if(e.key==='Enter')returnTitle()}
 start(old?.key||'asia',old)
 function frame(now){
+ if(!$('title').hidden){last=0;requestAnimationFrame(frame);return}
  const dt=last?Math.min(.6,(now-last)/1000):0;last=now
  const phase=s.phase
  if(!paused&&!dlg.open&&!document.hidden)for(let left=dt*speed;left>0;left-=.1)g.tick(Math.min(left,.1))
