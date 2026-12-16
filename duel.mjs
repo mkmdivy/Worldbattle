@@ -1,4 +1,4 @@
-import {spend,direct,clearOrder} from './campaign.mjs?v=royal1'
+import {spend,direct,clearOrder} from './campaign.mjs?v=royal2'
 // The host owns the clock and both armies. Guests send intentions, never game state.
 export function command(g,id,msg){
   const p=g.players[id]

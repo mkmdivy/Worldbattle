@@ -1,5 +1,5 @@
-import {beginGesture,moveGesture,armGesture,momentum,glide,pinch,HOLD} from './gestures.mjs?v=royal1'
-import {marchProgress,realms,dist} from './engine.mjs?v=royal1'
+import {beginGesture,moveGesture,armGesture,momentum,glide,pinch,HOLD} from './gestures.mjs?v=royal2'
+import {marchProgress,realms,dist} from './engine.mjs?v=royal2'
 export const TEAM=['#3486f4','#f35952','#29bb74','#ffb82c']
 const EDGE=['#123d9c','#a32f3c','#107552','#b86015']
 const LIGHT=['#8bcbff','#ff9d79','#98eda4','#ffe16f']
@@ -410,7 +410,7 @@ export class BattleMap{
       c.strokeStyle=color;c.lineWidth=2.5;c.stroke()
       c.drawImage(ART.orders,tile%3*w,Math.floor(tile/3)*w,w,w,x-size/2,yy-size/2,size,size);c.restore()
     }
-    if(path?.length){
+    if(path?.length&&!g.marches.some(m=>m.p===g.human&&m.expedition!=null&&m.expedition===g.me.objective)){
       c.save();c.lineCap='round';c.lineJoin='round';c.beginPath()
       for(const [j,i] of path.entries()){
         const {x,y}=this.point(this.world.cells[i])
@@ -418,6 +418,14 @@ export class BattleMap{
       }
       c.lineWidth=8;c.strokeStyle='#102039d9';c.stroke()
       c.lineWidth=4;c.setLineDash([11,9]);c.lineDashOffset=-stamp/42;c.strokeStyle='#52fce6';c.stroke();c.restore()
+      if(path.length>1&&R>18){
+        for(let j=1;j<path.length;j++){
+          const a=this.point(this.world.cells[path[j-1]]),b=this.point(this.world.cells[path[j]])
+          c.save();c.translate((a.x+b.x)/2,(a.y+b.y)/2);c.rotate(Math.atan2(b.y-a.y,b.x-a.x))
+          c.beginPath();c.moveTo(7,0);c.lineTo(-5,-6);c.lineTo(-3,0);c.lineTo(-5,6);c.closePath()
+          c.strokeStyle='#082a39';c.lineWidth=3;c.stroke();c.fillStyle='#92fff1';c.fill();c.restore()
+        }
+      }
       if(g.relic!==path.at(-1))marker(path.at(-1),3,'#58ffe1')
     }
     if(g.relic!=null)marker(g.relic,5,'#ffcb42')

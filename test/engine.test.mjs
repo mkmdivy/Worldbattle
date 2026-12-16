@@ -599,3 +599,18 @@ test('Kinetic panning has matching travel across refresh rates and a stable pinc
   near(travel(30),travel(120))
   assert.deepEqual(gestures.pinch({x:10,y:15},{x:40,y:55}),{x:25,y:35,size:50})
 })
+test('Each map label uniquely identifies its destination in both languages',()=>{
+  for(const lang of [0,1])assert.equal(new Set(w.cells.map(t=>t.name[lang])).size,w.cells.length)
+})
+test('Arrival time includes every remaining leg, partial travel and expedition timing',async()=>{
+  const {eta}=await import(new URL('engine.mjs',root))
+  const g=match(),at=g.me.home,j=g.map.nb[at][0]
+  const m={p:0,at,k:0,path:[j]}
+  const first=eta(g,m)
+  m.path.push(at)
+  assert.ok(eta(g,m)>first)
+  m.path=[j];m.k=.5
+  assert.ok(eta(g,m)<first)
+  m.expedition=0
+  assert.equal(eta(g,m),1.3)
+})
