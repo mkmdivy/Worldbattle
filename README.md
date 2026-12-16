@@ -78,3 +78,9 @@ Score = 20 × captures + 30 × peak lands + 150 × capitals taken + 40 × longes
 [Preview the parade](https://mkmdivy.github.io/Worldbattle/?v=parade1#parade). All 32 commander types have distinct marching outfits. Some nations share a commander. The collection shows a live formation preview. Land marches display up to five figures when zoomed in. Tactical view keeps the compact troop counts. Disable motion effects to freeze the gait and flag.
 
 Reach a 3, 5 or 8 capture combo to unlock a bronze, silver or gold banner for that commander. The best tier persists locally, including eligible records in the last 40 matches on upgrade. Only the local player's land formation carries the banner. It does not change match stats or networking.
+
+## City production
+
+A city shows its garrison and a mint bar for the next recruit. Zoom in for the countdown. Gold means local production is capped. Capitals pause at 45, other towns at 30, and incoming troops reserve space under the 99-unit stack limit. The player's rate counts cities currently producing. The store compares current rates with the next level before buying.
+
+Auto claim waits eight game seconds at the start, reserves ten at home and four elsewhere, and targets neutral land only. A single tap on foreign land sets a campaign destination. Weak new towns can receive one reinforcement wave. Tap a friendly city to gather continuously, then tap it again or cancel to stop. Drag a squad for precise control. The map now filters unrelated enemy movements while playing. Spectators see all marches.

@@ -62,14 +62,14 @@ function reinforce(g,p,target){
   return count
 }
 export function clearOrder(p){
-  delete p.objective;delete p.waypoints;delete p.rally;delete p.checkAt
+  delete p.objective;delete p.waypoints;delete p.rally;delete p.checkAt;delete p.depot
 }
 export function direct(g,id,target){
   const p=g.players[id]
   if(!p?.alive||g.over||!Number.isInteger(target)||!g.map.set.has(target))return false
   const path=routeTo(g,id,target)
   if(!path.length)return false
-  delete p.plan
+  delete p.plan;delete p.depot
   p.waypoints=path;p.objective=target;p.rally=g.own[target]===id;p.checkAt=g.t;p.next=g.t+3
   advanceOrder(g,p)
   return true
@@ -78,13 +78,23 @@ export function advanceOrder(g,p){
   if(p.objective==null||p.checkAt>g.t)return
   const id=p.id,target=p.objective
   p.checkAt=g.t+.48
+  if(!p.rally&&g.own[target]===id&&!p.bot&&g.relic!==target){
+    // Secure a new city with one reinforcement wave, then return control.
+    p.rally=true;p.depot=true;p.waypoints=[target]
+  }
   if((g.own[target]===id)!==p.rally){clearOrder(p);return}
   const path=p.waypoints=routeTo(g,id,target)
   if(!path.length){clearOrder(p);return}
   const [base,next]=path
   if(g.marches.some(m=>m.p===id&&m.expedition===target))return
   if(p.rally){
-    if(!g.incoming(base,id))reinforce(g,p,base)
+    if(!g.incoming(base,id)){
+      if(p.depot){
+        if(g.arm[base]<8&&!g.danger(id))reinforce(g,p,base)
+        clearOrder(p);p.next=g.t+6;return
+      }
+      if(!g.danger(id)||base===p.home)reinforce(g,p,base)
+    }
     p.checkAt=g.t+2.4;return
   }
   if(g.incoming(next,id))return

@@ -1,6 +1,6 @@
 import {soldier,volley,clash,standard} from './parade.mjs?v=parade1'
 import {beginGesture,moveGesture,armGesture,momentum,glide,pinch,HOLD} from './gestures.mjs?v=sprint1'
-import {marchProgress,realms,dist} from './engine.mjs?v=sprint1'
+import {marchProgress,realms,dist} from './engine.mjs?v=city1'
 export const TEAM=['#3486f4','#f35952','#29bb74','#ffb82c']
 const EDGE=['#123d9c','#a32f3c','#107552','#b86015']
 const LIGHT=['#8bcbff','#ff9d79','#98eda4','#ffe16f']
@@ -13,7 +13,7 @@ const shade=['#aad463','#e1b06a','#e5f3fc','#85c974']
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
 export const ART={}
 export async function preload(){
-  const sheets=['captains','legends','icons','ground','sea','impact','guards','palaces','landmarks','orders']
+  const sheets=['captains','legends','icons','ground','sea','impact','guards','palaces','landmarks','orders','cities']
   await Promise.all(sheets.map(async key=>{const img=new Image();img.src='art/'+key+'.webp';await img.decode();ART[key]=img}))
 }
 const poly=(r,cut=.077)=>{
@@ -30,7 +30,7 @@ const poly=(r,cut=.077)=>{
 const topShape=poly(9.92),sideShape=poly(10.03),inside=poly(9.34),edge=poly(9.84)
 function drawArt(c,key,tile,x,y,size,flip=false){
   const img=ART[key];if(!img)return
-  const w=img.width/4,h=img.height/4,px=(tile%4)*w,py=Math.floor(tile/4)*h
+  const cols=key==='cities'?3:4,w=img.width/cols,h=img.height/cols,px=(tile%cols)*w,py=Math.floor(tile/cols)*h
   if(flip){c.save();c.translate(x,y);c.scale(-1,1);x=y=0}
   // Landmarks have nonuniform row heights. Center each crop without stretching.
   const rows=[0,.274,.497,.735,1],row=Math.floor(tile/4)
@@ -123,7 +123,7 @@ export class BattleMap{
     c.strokeRect(clamp(x+this.cam.x*s-bw/2,3,w-bw-3),clamp(y+this.cam.y*s-bh/2,3,h-bh-3),bw,bh)
   }
   set(g,start=true,reveal=false){
-    this.coast=null;this.ping=null;this.suggest=-1;this.threat=0;this.positions=new Map();this.boardKey=null;this.kick=null;this.g=g;this.hover=-1;this.focus=-1;this.effects=[];this.goal=null;this.drag=null;this.points.clear()
+    this.coast=null;this.ping=null;this.suggest=-1;this.threat=0;this.positions=new Map();this.boardKey=null;this.kick=null;this.g=g;this.hover=-1;this.focus=-1;this.births=new Map();this.lastAcc=new Map();this.effects=[];this.goal=null;this.drag=null;this.points.clear()
     this.resize();this.fit(true)
     this.miniLast=-1000;this.miniTransform=null;this.intro=null
     if(start&&g.me?.alive&&(g.region==='world'||this.fitS<3.65)){
@@ -255,6 +255,9 @@ export class BattleMap{
     el.addEventListener('blur',()=>this.focus=-1)
   }
   fx(e){
+    if(e.type==='birth')return
+    if(this.g.me?.alive&&e.p!==this.g.human&&e.foe!==this.g.human&&e.id!==this.g.human&&
+       this.g.own[e.j]!==this.g.human&&e.type!=='recruit')return
     if(this.motion&&!e.auto&&this.g.human===e.p&&(e.type==='capture'||e.type==='repel')){
       const q=this.point(this.world.cells[e.i]),a=this.point(this.world.cells[e.at]||this.world.cells[e.i])
       if(q.x>0&&q.x<this.w&&q.y>0&&q.y<this.h){
@@ -312,7 +315,7 @@ export class BattleMap{
     }
     const vis=g.map.ids.filter(i=>{const t=tiles[i];return Math.abs(t.x-co.x)<this.w/(2*s)+17&&Math.abs(t.y-co.y)<this.h/(2*s)+28})
     const sel=g.selected,active=g.me?.alive&&!g.over,from=sel>=0&&g.own[sel]===g.human&&active?g.reach(sel,g.human):null
-    const key=[co.x,co.y,s,this.w,this.h,this.d,this.lang,this.labels,this.tactical,sel,R<=39?this.hover:-1,
+    const key=[co.x,co.y,s,this.w,this.h,this.d,this.lang,this.labels,this.tactical,sel,this.hover,this.suggest,g.relic,
       ...g.players.map(p=>p.home+':'+g.shield(p.home)),...vis.map(i=>g.own[i]*1000+g.arm[i])].join(',')
     if(this.boardKey!==key){
       const layer=this.board??=document.createElement('canvas')
@@ -330,7 +333,7 @@ export class BattleMap{
       const t=tiles[i],p=g.own[i]
       c.save();c.translate(t.x,t.y)
       const chosen=i===sel||i===this.focus
-      if(active&&p!==g.human&&!g.shield(i)){
+      if(active&&(i===this.suggest||i===this.hover||sel>=0)&&p!==g.human&&!g.shield(i)){
         const n=from?(from.has(i)?g.number(sel):0):g.sources(i,g.human).reduce((a,j)=>a+g.number(j),0)
         if(n>0&&g.odds(i,g.human,n)>=.62){
           const follow=g.me.chain>0&&!g.me.route?.includes(i)
@@ -358,6 +361,7 @@ export class BattleMap{
     }
     this.routeOverlay(c,g,R,stamp)
     this.drawMarches(now,R,remainder)
+    this.drawProduction(vis,now,R,remainder)
     const target=this.drag?.order&&this.drag.moved?this.hit(this.drag.last.x,this.drag.last.y):this.hover
     if(active&&target>=0&&g.own[target]!==g.human){
       const src=this.drag?.order?this.drag.source:sel
@@ -427,7 +431,7 @@ export class BattleMap{
           c.strokeStyle='#082a39';c.lineWidth=3;c.stroke();c.fillStyle='#92fff1';c.fill();c.restore()
         }
       }
-      if(g.relic!==path.at(-1))marker(path.at(-1),3,'#58ffe1')
+      if(g.relic!==path.at(-1)&&!g.me.rally)marker(path.at(-1),3,'#58ffe1')
     }
     if(g.relic!=null)marker(g.relic,5,'#ffcb42')
   }
@@ -494,7 +498,7 @@ export class BattleMap{
       if(!g.map.set.has(l)||!g.map.set.has(r))continue
       const p=tiles[l],q=tiles[r];c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x,q.y)
       c.strokeStyle='#16507866';c.lineWidth=1.5;c.stroke();c.setLineDash([.5,1.35]);c.lineWidth=.4;c.strokeStyle='#fff9c8';c.stroke();c.setLineDash([])
-      if(!this.tactical&&R>24&&dist(p,q)>26){const k=.54
+      if(!this.tactical&&R>55&&dist(p,q)>26){const k=.54
         drawArt(c,'landmarks',14,p.x+(q.x-p.x)*k,p.y+(q.y-p.y)*k,5.4)
       }
     }
@@ -542,14 +546,11 @@ export class BattleMap{
         continue
       }
       const occupied=p>=0,resource=t.spec!=='wild'
-      const size=R*(cap?1.06:occupied?g.arm[i]>=15?.92:.79:resource?.73:.51)
-      const art=cap?['palaces',styleOf(who.hero)]:occupied?uniform(who.hero):prop(t)
-      const py=y-R*(large?.19:.14)
-      if(detail&&occupied&&resource&&!cap){
-        drawArt(c,...prop(t),x-R*.36,y-R*.15,R*.48)
-        x+=R*.16
-      }
-      if(cap||occupied&&R>21||!occupied&&(resource&&R>23||R>38)){
+      const size=R*(cap?.92:occupied?.86:resource?.72:.51)
+      const shape=i===g.relic?8:t.spec==='mine'?3:t.spec==='range'?4:t.spec==='fort'?5:mine?Math.min(2,t.city||0):occupied?7:6
+      const art=cap?['palaces',styleOf(who.hero)]:ART.cities?['cities',shape]:prop(t)
+      const py=y-R*(large?.23:.17)
+      if(cap||occupied&&R>21||!occupied&&(resource&&R>23||i===this.hover||i===this.suggest||R>80)){
         c.save()
         if(!occupied&&!resource)c.globalAlpha=.74
         shadow(c,x,py+size*.39,size*.35,size*.075)
@@ -559,18 +560,59 @@ export class BattleMap{
       if(detail&&cap&&!mine&&g.shield(i))drawArt(c,'icons',14,x+R*.36,py+R*.1,R*.39)
       x=this.point(t).x
       let f=clamp(R*.26,11,20),tw=Math.max(f*1.43,String(g.arm[i]).length*f*.58+f*.75),bh=f*1.25,by=y+(R<21?0:large?.21:.255)*R
-      if(R>39||p!==-1||i===sel||i===this.hover||R>21&&g.map.nb[i].some(j=>g.own[j]===g.human&&g.human>=0)){
+      if(!mine&&(R>80||p!==-1||i===sel||i===this.hover||R>21&&g.map.nb[i].some(j=>g.own[j]===g.human&&g.human>=0))){
         c.fillStyle=mine?'#0c2543':p>=0?EDGE[slot]:'#193039bb';c.strokeStyle=mine?'#ffeb88':p>=0?'#fff7d1':'#fffce277';c.lineWidth=R>27?1.5:1
         c.beginPath();c.roundRect(x-tw/2,by-bh/2,tw,bh,bh*.38);c.fill();c.stroke()
         type(c,String(g.arm[i]),x,by+.6,f,'white','',0)
       }
-      if(this.labels&&(cap&&detail||large&&(mine||resource||R>83||g.map.nb[i].some(j=>g.own[j]===g.human&&g.human>=0)))){
+      if(this.labels&&!mine&&(cap&&detail||large&&(i===this.suggest||i===this.hover||R>83))){
         let txt=t.name[this.lang],fs=clamp(R*.214,11,17)
         c.font=fs+'px Lilita,Jua,sans-serif'
         while(txt.length>2&&c.measureText(txt).width>R*1.19){txt=txt.slice(0,-1)}
         if(txt!==t.name[this.lang])txt+='…'
         type(c,txt,x,y+.54*R,fs,mine?'#fffbd9':'#fff','#152d46',Math.max(2.5,fs*.24))
       }
+    }
+  }
+  drawProduction(vis,now,R,remainder){
+    const g=this.g,c=this.c
+    if(!g.me?.alive||R<15||this.placing)return
+    this.births??=new Map();this.lastAcc??=new Map()
+    const elapsed=g.duel&&g.human>0?clamp((now-(g.frameAt??now))/1000,0,.24):remainder
+    for(const i of vis){
+      if(g.own[i]!==g.human){this.lastAcc.delete(i);this.births.delete(i);continue}
+      const {x,y}=this.point(this.world.cells[i]),rate=g.production(i)
+      const acc=g.acc[i],progress=rate?clamp(acc+rate*elapsed,0,1):1
+      const last=this.lastAcc.get(i)
+      if(last!=null&&acc<last&&last-acc>.32)this.births.set(i,now)
+      this.lastAcc.set(i,acc)
+      const u=(now-(this.births.get(i)??-1e4))/520
+      const bright=u<1&&this.motion
+      const compact=R<38||this.tactical
+      const w=clamp(R*(compact?1:1.04),17,88),h=clamp(R*.092,3,7)
+      const yy=y+R*(this.tactical?.24:compact?.53:.36)
+      c.save()
+      if(!this.tactical){
+        const f=clamp(R*.3,11,22),cy=yy-f*.72-h*.44
+        const ww=Math.max(f*1.65,w*.75)
+        c.fillStyle='#061d39';c.beginPath();c.roundRect(x-ww/2,cy-f*.61,ww,f*1.22,f*.37);c.fill()
+        type(c,String(g.arm[i]),x,cy,f,bright?'#76ffce':'white','',0)
+        if(!compact&&this.labels){
+          let name=this.world.cells[i].name[this.lang],fs=clamp(R*.208,10,16)
+          c.font=fs+'px Lilita,Jua,sans-serif'
+          while(name.length>2&&c.measureText(name).width>R*1.02)name=name.slice(0,-1)
+          type(c,name,x,y+R*.604,fs,'#fff','#09274c',3)
+        }
+      }
+      c.beginPath();c.roundRect(x-w/2-1.6,yy-h/2-1.6,w+3.2,h+3.2,h);c.fillStyle='#061934';c.fill()
+      c.fillStyle=rate?(bright?'#d3fff2':'#4dffb5'):'#ffce62'
+      c.beginPath();c.roundRect(x-w/2,yy-h/2,Math.max(1,w*progress),h,h/2);c.fill()
+      if(!compact){
+        const f=clamp(R*.205,10,15)
+        const caption=!rate?['가득','FULL'][this.lang]:bright?'+1':(progress>=1?'0.0':(Math.ceil(10*(1-progress)/rate)/10).toFixed(1))+'s'
+        type(c,caption,x+R*.39,y-R*(.18+(bright?.15*u:0)),f,rate?'#92ffcf':'#ffdf79','#06334b',3)
+      }
+      c.restore()
     }
   }
   drawMarches(now,R,remainder){
@@ -583,7 +625,7 @@ export class BattleMap{
       const stamp=this.motion?now:0,slot=g.players[m.p].slot,sea=m.expedition!=null||dist(tiles[m.at],tiles[m.path[0]])>23
       const dest=m.path.at(-1),ours=m.p===g.human,hostile=g.human>=0&&g.own[dest]===g.human&&!ours
       c.save()
-      if(!hostile&&!ours&&g.me?.alive)c.globalAlpha=.54
+      if(!hostile&&!ours&&g.me?.alive){c.restore();continue}
       c.save();c.lineCap='round';c.lineJoin='round';c.strokeStyle=EDGE[slot]+'db';c.lineWidth=5;c.beginPath();c.moveTo(a.x,a.y)
       for(const i of m.path){const p=this.point(tiles[i]);c.lineTo(p.x,p.y)}
       c.stroke()
