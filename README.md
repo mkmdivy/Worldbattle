@@ -7,7 +7,7 @@
 ## 플레이
 
 - 세계전은 238칸, 최대 15분입니다. 지역 전장 6개는 최대 7분입니다. 일반전은 2~4진영, 세계 생존전은 12·24진영으로 플레이하거나 관전 중 다음 판에 참가하세요.
-- 아군 도시를 누르면 집결하고, 다른 도시를 누르면 중간 거점을 거쳐 진격합니다. 목표를 다시 누르거나 ×를 누르면 다음 출정을 중단합니다. 한 부대만 보내려면 드래그하세요. 자동 모드에서도 직접 명령할 수 있습니다.
+- 아군 도시를 누르면 집결하고, 다른 도시를 누르면 중간 거점을 거쳐 진격합니다. 목표를 다시 누르거나 ×를 누르면 다음 출정을 중단합니다. 터치에서는 아군 땅을 길게 누른 뒤 끌어 한 부대만 이동합니다. 자동 모드에서도 직접 명령할 수 있습니다.
 - 수도는 처음 60초 동안 보호됩니다. 수도를 잃으면 모든 땅이 넘어갑니다. 일반전에서 전장의 60%를 차지하거나 최후까지 남으면 승리하며, 시간이 끝나면 영토 수로 순위를 정합니다.
 - 금광은 수입을 늘리고 요새는 방어력을 높입니다. 궁수탑과 수도는 병력이 10명 이상일 때 두 칸 이내의 전투를 지원합니다. 전투는 병력 수와 특성, 강화, 소폭의 무작위 변수로 판정합니다.
 - 마지막 20% 시간에는 생산과 행군이 빨라집니다. 우승하면 다음 판에 병력 생산 두 배 또는 출발지 지정을 선택할 수 있습니다.
@@ -55,3 +55,7 @@ The gold crown tracks home, including on the minimap. Tap the crown panel to rec
 Battle voices now default to the CC0 Fighter announcer. Choose Cast or Local in settings for the commander recordings or installed device voices.
 
 In Relic Rush, the gold expedition button hires 20 troops for 35 gold. They take 2.5 game seconds to arrive directly at the current relic city and resolve the encounter normally. The order has a 32-second cooldown. Capitals in this mode have 60% additional defense. A relic holder gains an extra 0.8 gold per game second.
+
+## Map and touch controls
+
+Tap any destination for a campaign order. Swipe anywhere on a touchscreen to move the map, including over your own towns. To move a specific squad, hold its city for 235 ms until the ring fills, then drag to the destination. On desktop, drag a friendly squad directly or hold Shift while dragging to pan. A coral arrow means the order is invalid. No automatic campaign will start from an invalid drag. Use the layers button or T to switch to a tactical view with simplified terrain and centered troop counts.

@@ -1,4 +1,4 @@
-import {nextRelic,tickRelic,active,boost,tickCampaign,spend,clearOrder} from './campaign.mjs?v=atlas3'
+import {nextRelic,tickRelic,active,boost,tickCampaign,spend,clearOrder} from './campaign.mjs?v=royal1'
 // World Battle. All gameplay is independent of the scene and DOM.
 export const MODES = {
   europe:   ['유럽','Europe',8,[-12,60,25,71]],

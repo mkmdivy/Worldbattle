@@ -407,7 +407,7 @@ test('World renderer reuses a stable board and draws all faction sprites inside 
   globalThis.document={createElement:canvas}
   try{
     const {BattleMap,ART}=await import(new URL('map.mjs',root))
-    for(const k of ['kingdoms','captains','legends','units','icons','ground','sea','impact','towns','run'])ART[k]={width:1024,height:1024}
+    for(const k of ['kingdoms','captains','legends','units','icons','ground','sea','impact','towns','run','guards','palaces','landmarks'])ART[k]={width:1024,height:1024}
     const g=match({slots:royaleSlots})
     const map=Object.assign(Object.create(BattleMap.prototype),{g,world:w,c:canvasContext,canvas:canvas(),mini:canvas(),miniC:canvasContext,cam:{x:360,y:144,s:1.55},fitS:1.55,tiles:new Map(),positions:new Map(),shelf:canvas(),effects:[],lang:0,w:1200,h:800,d:1,motion:true})
     map.draw(0)
@@ -420,6 +420,14 @@ test('World renderer reuses a stable board and draws all faction sprites inside 
     assert.ok(drawCalls.includes(ART.run))
     map.cam={...w.cells[g.me.home],s:6}
     map.draw(48)
+    assert.ok(drawCalls.includes(ART.palaces))
+    assert.ok(drawCalls.includes(ART.landmarks))
+    const old=map.boardKey
+    map.tactical=true
+    drawCalls.length=0
+    map.draw(64)
+    assert.notEqual(map.boardKey,old)
+    assert.ok(!drawCalls.includes(ART.palaces)&&!drawCalls.includes(ART.run))
   }finally{delete globalThis.Path2D;delete globalThis.document}
 })
 test('Capital guard is scoped to an incoming enemy, expires, and cannot be spammed',()=>{
@@ -558,4 +566,36 @@ test('Expeditions only operate in relic rounds, avoid capitals, charge once and 
   assert.ok(!expedition(h,0))
   h.advance(2.51)
   assert.equal(h.own[m.path[0]],0)
+})
+
+const gestures=await import(new URL('gestures.mjs',root))
+test('A swipe on a friendly city pans even after crossing the hold threshold',()=>{
+  const d=gestures.beginGesture({x:100,y:100},5,true,true,0)
+  assert.equal(gestures.moveGesture(d,{x:103,y:99},42),null)
+  assert.deepEqual(gestures.moveGesture(d,{x:112,y:105},80),{dx:12,dy:5})
+  gestures.moveGesture(d,{x:146,y:125},345)
+  assert.equal(d.order,false)
+  assert.ok(gestures.momentum(d,350))
+  assert.equal(gestures.momentum(d,500),null)
+})
+test('Stationary touch arms after a hold, mouse arms instantly and enemy tiles never arm',()=>{
+  for(const [eligible,touch,ready] of [[true,true,true],[true,false,true],[false,true,false]]){
+    const d=gestures.beginGesture({x:50,y:50},5,eligible,touch,10)
+    gestures.armGesture(d,100)
+    assert.equal(d.order,!touch&&eligible)
+    gestures.armGesture(d,300)
+    assert.equal(d.order,ready)
+    gestures.moveGesture(d,{x:90,y:100},330)
+    if(ready)assert.equal(gestures.momentum(d,331),null)
+  }
+})
+test('Kinetic panning has matching travel across refresh rates and a stable pinch center',()=>{
+  const travel=hz=>{
+    const v={x:1.4,y:0,time:0}
+    let sum=0
+    for(let i=1;i<=hz/2;i++)sum+=gestures.glide(v,1000*i/hz).dx
+    return sum
+  }
+  near(travel(30),travel(120))
+  assert.deepEqual(gestures.pinch({x:10,y:15},{x:40,y:55}),{x:25,y:35,size:50})
 })

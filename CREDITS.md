@@ -15,3 +15,7 @@ The active bank, art/battle.mp3, includes the 41 earlier clips and 12 extra voic
 - Male and Female war_call_for_backup.ogg from the original CC0 Voiceover Pack credited above.
 
 The nine campaign icons in art/orders.webp were generated with ImageGen for World Battle.
+
+## Kingdom artwork
+
+The 48 miniature illustrations in guards.webp, palaces.webp and landmarks.webp were made with ImageGen for this project. They are stylized fantasy designs. Multiple origins share architectural styles. The running animation continues to use the four team palettes.

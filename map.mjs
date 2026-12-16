@@ -1,4 +1,5 @@
-import {marchProgress,realms,dist} from './engine.mjs?v=atlas3'
+import {beginGesture,moveGesture,armGesture,momentum,glide,pinch,HOLD} from './gestures.mjs?v=royal1'
+import {marchProgress,realms,dist} from './engine.mjs?v=royal1'
 export const TEAM=['#3486f4','#f35952','#29bb74','#ffb82c']
 const EDGE=['#123d9c','#a32f3c','#107552','#b86015']
 const LIGHT=['#8bcbff','#ff9d79','#98eda4','#ffe16f']
@@ -11,7 +12,7 @@ const shade=['#aad463','#e1b06a','#e5f3fc','#85c974']
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
 export const ART={}
 export async function preload(){
-  const sheets=['kingdoms','captains','legends','units','icons','ground','sea','impact','guards','palaces','landmarks','run','orders']
+  const sheets=['captains','legends','icons','ground','sea','impact','guards','palaces','landmarks','run','orders']
   await Promise.all(sheets.map(async key=>{const img=new Image();img.src='art/'+key+'.webp';await img.decode();ART[key]=img}))
 }
 const poly=(r,cut=.077)=>{
@@ -121,7 +122,7 @@ export class BattleMap{
     c.strokeRect(clamp(x+this.cam.x*s-bw/2,3,w-bw-3),clamp(y+this.cam.y*s-bh/2,3,h-bh-3),bw,bh)
   }
   set(g,start=true,reveal=false){
-    this.suggest=-1;this.threat=0;this.positions=new Map();this.boardKey=null;this.kick=null;this.g=g;this.hover=-1;this.focus=-1;this.effects=[];this.goal=null;this.drag=null;this.points.clear()
+    this.coast=null;this.ping=null;this.suggest=-1;this.threat=0;this.positions=new Map();this.boardKey=null;this.kick=null;this.g=g;this.hover=-1;this.focus=-1;this.effects=[];this.goal=null;this.drag=null;this.points.clear()
     this.resize();this.fit(true)
     this.miniLast=-1000;this.miniTransform=null;this.intro=null
     if(start&&g.me?.alive&&(g.region==='world'||this.fitS<3.65)){
@@ -151,7 +152,7 @@ export class BattleMap{
     let [x,y,X,Y]=this.g.map.bounds;this.fitted=true;this.look((x+X)/2,(y+Y)/2,this.fitS,now)
   }
   look(x,y,s,now=false){
-    this.intro=null
+    this.intro=null;this.coast=null
     if(now||!this.motion){this.cam={x,y,s};this.goal=null}else this.goal={x,y,s}
   }
   home(now=false){
@@ -174,7 +175,7 @@ export class BattleMap{
   }
   zoom(f,x=this.w/2,y=this.h/2){
     if(!this.g)return
-    this.intro=null;this.goal=null;this.fitted=false
+    this.coast=null;this.intro=null;this.goal=null;this.fitted=false
     const a=this.invert(x,y);this.cam.s=clamp(this.cam.s*f,this.fitS*.87,this.maxS)
     const b=this.invert(x,y);this.cam.x+=a.x-b.x;this.cam.y+=a.y-b.y;this.clampView()
   }
@@ -183,6 +184,13 @@ export class BattleMap{
     this.cam.x=clamp(this.cam.x,x-2,X+2);this.cam.y=clamp(this.cam.y,y-2,Y+2)
     if(s<=this.fitS){this.cam.x=(x+X)/2;this.cam.y=(y+Y)/2}
   }
+  pan(dx,dy){
+    this.fitted=false
+    this.cam.x-=dx/this.cam.s;this.cam.y-=dy/this.cam.s;this.clampView()
+  }
+  signal(i){
+    this.ping={i,time:performance.now()}
+  }
   bind(){
     const el=this.canvas,local=e=>{const r=el.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
     el.addEventListener('contextmenu',e=>e.preventDefault())
@@ -190,36 +198,45 @@ export class BattleMap{
     el.addEventListener('pointerdown',e=>{
       if(!this.g||e.button>1)return
       const p=local(e);el.setPointerCapture(e.pointerId);this.points.set(e.pointerId,p)
-      if(this.points.size===2){this.pinch=dist(...this.points.values());this.drag=null;return}
-      if(this.points.size!==1)return
-      if(this.intro){this.cam={...this.intro.target};this.intro=null;this.draw(performance.now());return}
-      this.hover=-1;this.goal=null
+      this.coast=null;this.goal=null;this.intro=null;this.hover=-1
+      if(this.points.size>=2){
+        this.pinch=pinch(...this.points.values());this.drag=null;return
+      }
       const id=this.hit(p.x,p.y)
-      this.drag={start:p,last:p,source:id,order:id>=0&&this.g.human>=0&&this.g.own[id]===this.g.human&&!e.shiftKey&&e.button===0&&!this.placing,moved:false}
+      const eligible=id>=0&&this.g.me?.alive&&this.g.own[id]===this.g.human&&!e.shiftKey&&e.button===0&&!this.placing
+      this.drag=beginGesture(p,id,eligible,e.pointerType!=='mouse',performance.now())
     })
     el.addEventListener('pointermove',e=>{
       if(!this.g)return
       const p=local(e)
-      if(!this.points.has(e.pointerId)){this.hover=this.hit(p.x,p.y);el.style.cursor=this.hover>=0?'pointer':'grab';return}
-      this.points.set(e.pointerId,p)
-      if(this.points.size===2){
-        const [a,b]=this.points.values(),d=dist(a,b);this.zoom(d/Math.max(4,this.pinch),(a.x+b.x)/2,(a.y+b.y)/2);this.pinch=d;return
+      if(!this.points.has(e.pointerId)){
+        if(e.pointerType==='mouse'){this.hover=this.hit(p.x,p.y);el.style.cursor=this.hover>=0?'pointer':'grab'}
+        return
       }
-      const drag=this.drag;if(!drag)return
-      if(dist(drag.start,p)>6)drag.moved=true
-      if(drag.moved&&!drag.order){this.fitted=false;this.cam.x-=(p.x-drag.last.x)/this.cam.s;this.cam.y-=(p.y-drag.last.y)/this.cam.s;this.clampView()}
-      drag.last=p
+      this.points.set(e.pointerId,p)
+      if(this.points.size>=2){
+        const prev=this.pinch,next=pinch(...this.points.values())
+        this.zoom(next.size/prev.size,prev.x,prev.y)
+        this.pan(next.x-prev.x,next.y-prev.y);this.pinch=next;return
+      }
+      if(!this.drag)return
+      const delta=moveGesture(this.drag,p,performance.now())
+      if(delta)this.pan(delta.dx,delta.dy)
     })
     el.addEventListener('pointerup',e=>{
-      this.points.delete(e.pointerId)
+      if(!this.points.delete(e.pointerId))return
       const d=this.drag;this.drag=null
+      if(this.points.size>=2)this.pinch=pinch(...this.points.values())
       if(!d)return
-      const p=local(e),i=this.hit(p.x,p.y)
-      if(!d.moved)this.action(i,-1)
+      const p=local(e),i=this.hit(p.x,p.y),now=performance.now()
+      if(!d.moved&&Math.hypot(p.x-d.start.x,p.y-d.start.y)>12)return
+      if(!d.moved&&!(d.touch&&d.order))this.action(d.source,-1)
       else if(d.order&&i>=0&&i!==d.source)this.action(i,d.source)
+      else if(this.motion)this.coast=momentum(d,now)
     })
     el.addEventListener('pointerleave',()=>this.hover=-1)
-    el.addEventListener('pointercancel',e=>{this.points.delete(e.pointerId);this.drag=null})
+    const abort=e=>{if(this.points.delete(e.pointerId)){this.drag=null;this.coast=null}}
+    el.addEventListener('pointercancel',abort);el.addEventListener('lostpointercapture',abort)
     el.addEventListener('keydown',e=>{
       if(!this.g)return
       if(e.key==='Enter'||e.key===' '){e.preventDefault();if(this.focus>=0)this.action(this.focus,-1);return}
@@ -269,8 +286,13 @@ export class BattleMap{
   draw(now,remainder=0){
     if(!this.g||!this.w)return
     const c=this.c,g=this.g,a=this.area(),co=this.cam,tiles=this.world.cells
+    if(this.coast){
+      const step=glide(this.coast,now);this.pan(step.dx,step.dy)
+      if(step.done)this.coast=null
+    }
+    armGesture(this.drag,now)
     if(this.intro){
-      const {from,target,time}=this.intro,progress=clamp((now-time-380)/950,0,1)
+      const {from,target,time}=this.intro,progress=clamp((now-time-110)/720,0,1)
       const u=progress*progress*(3-2*progress)
       for(const k of ['x','y','s'])co[k]=from[k]+(target[k]-from[k])*u
       if(progress>=1)this.intro=null
@@ -289,7 +311,7 @@ export class BattleMap{
     }
     const vis=g.map.ids.filter(i=>{const t=tiles[i];return Math.abs(t.x-co.x)<this.w/(2*s)+17&&Math.abs(t.y-co.y)<this.h/(2*s)+28})
     const sel=g.selected,active=g.me?.alive&&!g.over,from=sel>=0&&g.own[sel]===g.human&&active?g.reach(sel,g.human):null
-    const key=[co.x,co.y,s,this.w,this.h,this.d,this.lang,this.labels,sel,R<=23?this.hover:-1,
+    const key=[co.x,co.y,s,this.w,this.h,this.d,this.lang,this.labels,this.tactical,sel,R<=39?this.hover:-1,
       ...g.players.map(p=>p.home+':'+g.shield(p.home)),...vis.map(i=>g.own[i]*1000+g.arm[i])].join(',')
     if(this.boardKey!==key){
       const layer=this.board??=document.createElement('canvas')
@@ -348,14 +370,34 @@ export class BattleMap{
         type(c,n+'  vs  '+g.arm[target]+'   ·   '+mood[this.lang],xx,yy,16,c.strokeStyle,'',0);c.restore()
       }
     }
-    this.drawEffects(now,R)
+    if(!this.tactical)this.drawEffects(now,R)
     this.markCapitals(c,g,R,stamp,vis)
     this.drawMini(now)
+    if(this.ping&&this.motion){
+      const life=clamp((now-this.ping.time)/440,0,1)
+      const {x,y}=this.point(tiles[this.ping.i])
+      c.save();c.globalAlpha=1-life;c.lineWidth=4*(1-life)+1;c.strokeStyle='#fcffcf'
+      c.beginPath();c.arc(x,y,R*(.25+.68*(1-(1-life)**3)),0,Math.PI*2);c.stroke();c.restore()
+      if(life>=1)this.ping=null
+    }
+    if(this.drag?.eligible&&!this.drag.moved&&this.drag.touch){
+      const {x,y}=this.point(tiles[this.drag.source]),progress=clamp((now-this.drag.born)/HOLD,0,1)
+      c.save();c.lineWidth=4;c.strokeStyle='#8effdd';c.beginPath()
+      c.arc(x,y,Math.max(20,R*.77),-Math.PI/2,progress*Math.PI*2-Math.PI/2);c.stroke()
+      if(this.drag.order)type(c,['끌어서 이동','Drag squad'][this.lang],x,y-R-14,16,'#aaffdf','#0a263e',5)
+      c.restore()
+    }
     if(this.drag?.order&&this.drag.moved){
       const b=this.drag.last,src=this.drag.source,a=this.point(tiles[src])
-      const end=this.hit(b.x,b.y);const valid=g.map.set.has(end)&&src!==end
-      c.strokeStyle=valid?'#fff28d':'#fff9';c.lineWidth=4;c.setLineDash([7,5]);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();c.setLineDash([])
-      drawArt(c,'icons',0,b.x,b.y,42)
+      const end=this.hit(b.x,b.y),valid=g.reach(src,g.human).has(end)&&!g.protectedFrom(end,g.human)&&g.number(src)>0
+      const tip=valid?this.point(tiles[end]):b
+      const angle=Math.atan2(tip.y-a.y,tip.x-a.x)
+      c.save();c.lineCap='round';c.strokeStyle='#0c243d';c.lineWidth=8
+      c.beginPath();c.moveTo(a.x,a.y);c.lineTo(tip.x,tip.y);c.stroke()
+      c.strokeStyle=valid?'#6effd8':'#ff9b7d';c.lineWidth=4;c.setLineDash([9,7]);c.lineDashOffset=-stamp/34;c.stroke()
+      c.translate(tip.x,tip.y);c.rotate(angle);c.fillStyle=c.strokeStyle;c.beginPath();c.moveTo(9,0);c.lineTo(-10,-10);c.lineTo(-7,0);c.lineTo(-10,10);c.fill()
+      c.restore()
+      if(!valid&&end!==src)type(c,['이동 불가','Out of reach'][this.lang],b.x,b.y-48,15,'#ffb598','#132039',5)
     }
   }
   routeOverlay(c,g,R,stamp){
@@ -434,19 +476,23 @@ export class BattleMap{
       if(!g.map.set.has(l)||!g.map.set.has(r))continue
       const p=tiles[l],q=tiles[r];c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x,q.y)
       c.strokeStyle='#16507866';c.lineWidth=1.5;c.stroke();c.setLineDash([.5,1.35]);c.lineWidth=.4;c.strokeStyle='#fff9c8';c.stroke();c.setLineDash([])
-      if(R>24&&dist(p,q)>26){const k=.54
+      if(!this.tactical&&R>24&&dist(p,q)>26){const k=.54
         drawArt(c,'landmarks',14,p.x+(q.x-p.x)*k,p.y+(q.y-p.y)*k,5.4)
       }
     }
     for(const i of vis){
       const t=tiles[i],slot=g.players[g.own[i]]?.slot??-1
-      c.drawImage(this.getTile(t,slot),t.x-10.3333,t.y-10.5,248/12,272/12)
+      if(this.tactical){
+        c.save();c.translate(t.x,t.y);c.fillStyle=slot<0?'#b9d1c5':TEAM[slot];c.fill(topShape)
+        c.strokeStyle=slot<0?'#89a59d':'#ffffff41';c.lineWidth=.2;c.stroke(topShape);c.restore()
+      }else c.drawImage(this.getTile(t,slot),t.x-10.3333,t.y-10.5,248/12,272/12)
     }
     for(const i of vis){
       const t=tiles[i],p=g.own[i],slot=g.players[p]?.slot??-1
       c.save();c.translate(t.x,t.y)
       if(slot>=0){
-        c.lineWidth=.52;c.strokeStyle=EDGE[slot]
+        const ours=p===g.human
+        c.lineWidth=ours?.8:.52;c.strokeStyle=ours?'#fff6b8':EDGE[slot]
         for(let j=0;j<6;j++){
           const theta=j*Math.PI/3
           const same=g.map.nb[i].some(o=>g.own[o]===p&&Math.abs(tiles[o].x-t.x-Math.cos(theta)*17.32)<.5&&Math.abs(tiles[o].y-t.y-Math.sin(theta)*17.32)<.5)
@@ -461,6 +507,17 @@ export class BattleMap{
     for(const i of vis){
       const t=tiles[i],p=g.own[i],who=g.players[p],slot=who?.slot,cap=g.capital(i),mine=p>=0&&p===g.human
       let {x,y}=this.point(t)
+      if(this.tactical){
+        if(R>10&&(p>=0||R>17)){
+          type(c,String(g.arm[i]),x,y,clamp(R*.47,10,26),p<0?'#49645c':'#fff',p<0?'':EDGE[slot],p<0?0:3)
+          if(R>33&&t.spec!=='wild'&&!cap)drawArt(c,...prop(t),x,y-R*.54,R*.38)
+          if(R>36&&this.labels&&(mine||cap||i===this.hover)){
+            const label=t.name[this.lang],fs=clamp(R*.21,11,16)
+            type(c,label.length>8?label.slice(0,7)+'…':label,x,y+R*.46,fs,'#fff','#152d46',3)
+          }
+        }
+        continue
+      }
       if(R<12){
         if(cap)drawArt(c,'palaces',styleOf(who.hero),x,y-2,Math.max(12,R*1.6))
         else if(p>=0){c.beginPath();c.arc(x,y,2,0,Math.PI*2);c.fillStyle='#fff';c.fill()}
@@ -526,6 +583,13 @@ export class BattleMap{
           c.fillStyle='#fff9b3';c.beginPath();c.moveTo(radius-6,0);c.lineTo(radius+3,-5);c.lineTo(radius+3,5);c.fill()
           c.rotate(Math.PI/2)
         }c.restore()
+      }
+      if(this.tactical){
+        const x=a.x+(b.x-a.x)*k,y=a.y+(b.y-a.y)*k
+        c.beginPath();c.arc(x,y,clamp(R*.28,6,14),0,Math.PI*2);c.fillStyle=EDGE[slot];c.fill()
+        c.strokeStyle=ours?'#ffeb79':'white';c.lineWidth=1.5;c.stroke()
+        if(R>21)type(c,''+m.n,x,y,12,'white','',0)
+        c.restore();continue
       }
       const n=R>35&&!sea?Math.min(3,Math.ceil(m.n/6)):1
       const size=clamp(.65*R,17,51)
