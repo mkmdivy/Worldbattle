@@ -97,3 +97,8 @@ body[data-panel=foreign] #actions{grid-template-columns:repeat(2,1fr)}
 #bottom{max-width:44%}#tabs{max-width:56%}
 }
 @media(max-width:360px){#actions .line{font-size:16px;padding:5px 5px 8px}#tabs button,#bottom button{font-size:13px;padding:4px}body[data-phase=aim] .line strong{font-size:14px}}
+#musicless{margin:12px 0 0}
+#title .top button{font-family:Pixel,Jua,sans-serif}
+html[lang=ko] #title .top button{font-size:16px}
+#enter:active,.primary:active{transform:translateY(3px);box-shadow:inset 0 3px #d89239}
+@media(max-height:630px) and (orientation:portrait){.logo{top:10%;font-size:12dvh}#pick{padding-block:5px}.start{gap:7px;bottom:6%}}

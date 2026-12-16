@@ -1,14 +1,30 @@
+import {initSound,playFx,mix} from './audio.mjs?v=front1'
 import {prepareBoard,MODES} from './engine.mjs?v=front1'
 import {Realm,research} from './realms.mjs?v=4'
 import {level,sum} from './frontier.mjs?v=4'
-import {Chart,colors,type,loadArt} from './chart.mjs?v=5'
-import {horizon} from './horizon.mjs?v=5'
+import {Chart,colors,type,loadArt} from './chart.mjs?v=51'
+import {horizon} from './horizon.mjs?v=51'
 horizon(document.getElementById('sky'))
 import {sources,events,traits,jobs,cities} from './gazette.mjs?v=4'
 const $=id=>document.getElementById(id),dlg=document.querySelector('dialog'),article=document.querySelector('article')
 const data=k=>fetch('data/'+k+'.json').then(r=>r.json())
 const [b,m]=await Promise.all([data('board'),data('map'),loadArt()])
 const world=prepareBoard(b,m),key='wb_frontiers_4'
+const prefs={sound:false,fxLevel:46,speech:false,voiceLevel:0}
+try{prefs.sound=localStorage.getItem('wb_fx5')==='yes'}catch{}
+function toggleAudio(){
+ prefs.sound=!prefs.sound
+ try{localStorage.setItem('wb_fx5',prefs.sound?'yes':'no')}catch{}
+ initSound(()=>prefs);mix();playFx('click');soundLabel()
+}
+function soundLabel(){
+ const txt=prefs.sound?L('Sound on','효과음 켜짐'):L('Sound off','효과음 꺼짐')
+ for(const k of ['audio','musicless'])if($(k)){$(k).textContent=txt;$(k).setAttribute('aria-pressed',String(prefs.sound))}
+}
+$('audio').onclick=toggleAudio
+document.addEventListener('click',e=>{
+ if(e.target.closest('button')&&prefs.sound){initSound(()=>prefs);playFx('click')}
+},true)
 let lang=0,old=null,g,s,sel,tab=0,paused=false,speed=1,peek=0,dirty='',until=0,message='',last=0,saved=0
 try{lang=Number(localStorage.getItem('wb_atlas_language')==='ko');old=JSON.parse(localStorage.getItem(key))}catch{}
 const L=(en,ko)=>lang?ko:en,city=i=>{
@@ -47,7 +63,7 @@ function tutorial(){
  if(paused)return L('Paused  ·  Press ▶ to resume','일시정지 · ▶ 재개')
  if(!p)return L('Tap the map to choose your capital','시작할 땅을 고르세요')
  if(s.phase==='aim')return L('Choose your first target','첫 출정지를 고르세요')
- if(s.phase==='choice')return L('Upgrade or march on','첫 점령! 강화 또는 진격')
+ if(s.phase==='choice')return L('First capture! Upgrade or march on','첫 점령! 강화 또는 진격')
  if(performance.now()<until)return message
  if(p.target!=null)return L('Marching on ','진격 중 · ')+city(p.target)
  if(!p.auto)return L('Select a border tile or turn on Auto.','국경을 누르거나 자동 진격을 켜세요.')
@@ -56,6 +72,7 @@ function tutorial(){
 function header(){
  const p=g.me,playing=s.phase==='play',end=s.phase==='end'
  document.documentElement.lang=L('en','ko');document.title=L('World Battle · Frontiers','세계 땅따먹기 · 영토전')
+ soundLabel()
  $('titleLang').textContent=L('한국어','EN')
  $('enter').textContent=p?L('CONTINUE','이어하기'):L('PLAY','게임 시작')
  $('pick').textContent=p?L('New game','새 게임'):L('Map   ·   ','전장   ·   ')+MODES[s.key][1-lang]+'  ▾'
@@ -88,6 +105,7 @@ function header(){
 }
 function order(i){
  if(!g.aim(i))return
+ playFx('send')
  tab=0;sel=i;article.scrollTop=0
 }
 function researchPanel(){
@@ -104,7 +122,7 @@ function ledger(){
 function neutral(t){
  let f=t.state,p=g.me,adj=g.adjacent(t,p),bank=f.deposit[0]||0
  function deal(key,title,desc,cost){
-  add(title,desc,cost?cost+' G':'›',()=>{if(g.deal(t,key))flash(title)},'',p.gold<cost)
+  add(title,desc,cost?cost+' G':'›',()=>{if(g.deal(t,key)){playFx('level');flash(title)}},'',p.gold<cost)
  }
  if(adj){
   if(!g.traversable(t,p))deal('pass',L('Buy passage','통행권 구매'),L('March through without a fight.','교전 없이 통과'),g.toll(p))
@@ -124,7 +142,7 @@ function province(){
  const top=!p?L('Starting capital','출발지'):f?cities[f.kind][lang]:t.p<0?L('Unclaimed','미점령'):city(g.ps[t.p].home)+' · '+(cap?L('Capital','본진'):jobs[t.job][lang])+' Lv.'+a.lv
  $('info').innerHTML='<div class="summary"><div>'+tag(top)+'<h1>'+city(sel)+'</h1>'+minor(tr[lang]+' · '+tr[lang+2])+'</div></div>'
  if(!p){
-  add(L('Set capital','본진 건설'),L('Free capital','무료 건설'),'→',()=>{g.place(sel);select(sel,true)},'primary')
+  add(L('Set capital','본진 건설'),L('No cost','무료 건설'),'→',()=>{g.place(sel);select(sel,true)},'primary')
   $('foot').innerHTML=L('Hold ','영토 ')+g.goal+L(' lands or take every rival capital.','곳 확보 또는 상대 본진 전부 점령')
   return
  }
@@ -145,7 +163,7 @@ function province(){
     const title=[L('Recruit','모병'),L('Reach','사거리'),L('Income','수입')][k]
     const before=[fixed(a.rate),a.range,fixed(a.income)],after=[fixed(next.rate),next.range,fixed(next.income)]
     const button=add(title,before[k]+' → '+after[k]+(cap&&k!==1?L(' · +1 R',' · 사거리 +1'):''),price+' G',()=>{
-     if(g.up(t,k)){flash(title+' · '+after[k]);if(choosing){s.phase='play';p.auto=true}}
+     if(g.up(t,k)){g.events.push(['upgrade',t.id,0]);playFx('level');flash(title+' · '+after[k]);if(choosing){s.phase='play';p.auto=true}}
     },'',p.gold<price)
     button.onpointerenter=()=>peek=k+1;button.onpointerleave=()=>peek=0
    }
@@ -155,7 +173,7 @@ function province(){
   const r=g.forecast(sel),locked=cap&&s.time<60
   $('info').innerHTML+=row([r.guard,L('Defence','방어력')],[r.attack,L('Available','동원 가능')],f?[Math.floor(f.vault)+' G',L('Vault','국고')]:[r.src.length,L('In reach','지원 거점')])
   if(r.src.length&&!locked&&p.target!==sel){
-   const loss=L('Est. first losses ≈ ','첫 교전 예상 손실 약 ')+r.loss+L(' troops','명')
+   const loss=L('Est. loss ','예상 손실 ')+r.loss+L(' troops','명')
    add(p.target===sel?L('Stop orders','출정 중지'):f?L('Lay siege','공성'):L('March here','이곳으로 출정'),r.attack<3?L('Waiting for recruits','모병 대기'):loss,r.attack>r.guard?'→':L('Risk','위험'),()=>p.target===sel?p.target=null:order(sel),'primary')
    $('foot').innerHTML=minor(L('Before support fire and new recruits.','지원 사격과 추가 모병 전 기준'))
   }else if(p.target===sel){
@@ -175,7 +193,7 @@ function draw(){
  const sig=[lang,sel,tab,paused,speed,s.phase,Math.floor(s.time*3),p?.target,p?.auto,t.n,Math.floor(p?.gold||0),s.log.length].join()
  if(dirty===sig)return
  header()
- const next=JSON.stringify([lang,sel,tab,s.phase,t.p,t.job,t.up,t.artisan,t.state?.pass,t.state?.ally,t.state?.debt[0]>0,t.state?.vault>=40,t.state?.deposit[0]>0,t.n>=10,s.army.filter(m=>m.p===0&&m.path.at(-1)===sel).length,p?.target,p?.auto,p?.study,p?.peak,s.time<60,g.ready(),[9,18,20,24,30,...t.up.map((_,k)=>g.cost(t,k))].map(n=>p?.gold>=n),g.me&&t.p!==0?g.sources(sel).map(a=>a.t.id):null])
+ const next=JSON.stringify([lang,sel,tab,s.phase,t.p,t.job,t.up,t.artisan,p?.relics,t.state&&g.me&&g.canAlly(t,p),t.state?.pass,t.state?.ally,t.state?.debt[0]>0,t.state?.vault>=40,t.state?.deposit[0]>0,t.n>=10,s.army.filter(m=>m.p===0&&m.path.at(-1)===sel).length,p?.target,p?.auto,p?.study,p?.peak,s.time<60,g.ready(),[9,18,20,24,30,...t.up.map((_,k)=>g.cost(t,k))].map(n=>p?.gold>=n),g.me&&t.p!==0?g.sources(sel).map(a=>a.t.id):null])
  const refresh=$('actions').dataset.key!==next
  if(!refresh&&tab===0){
   const values=$('info').querySelectorAll('.row b')
@@ -190,7 +208,7 @@ function draw(){
      if(cash)cash.querySelector('small').textContent=fixed(t.state.deposit[0])+' G'
     }
     let btn=$('actions').querySelector('.primary')
-    if(btn){btn.querySelector('small').textContent=q.attack<3?L('Waiting for recruits','모병 대기'):L('Est. first losses ≈ ','첫 교전 예상 손실 약 ')+q.loss+L(' troops','명');btn.querySelector('strong').textContent=q.attack>q.guard?'→':L('Risk','위험')}
+    if(btn){btn.querySelector('small').textContent=q.attack<3?L('Waiting for recruits','모병 대기'):L('Est. loss ','예상 손실 ')+q.loss+L(' troops','명');btn.querySelector('strong').textContent=q.attack>q.guard?'→':L('Risk','위험')}
    }
   }
   dirty=sig;return
@@ -206,7 +224,7 @@ function draw(){
  }else province()
 }
 function menu(){
- $('content').innerHTML=tag('World Battle / 05')+'<h2>'+L('New campaign','새 게임')+'</h2><div class="grid"><select id="region">'+Object.entries(MODES).map(([k,v])=>'<option value="'+k+'" '+(k===s.key?'selected':'')+'>'+v[1-lang]+'</option>').join('')+'</select>'+minor(L('Starting over replaces this campaign.','새로 시작하면 현재 판이 초기화됩니다.'))+btn(L('Start over','새로 시작'),'','→','primary')+'<a href="classic.html">'+L('Classic & multiplayer','기존 전투 · 친구 대전')+' ↗</a><a href="defense.html">'+L('Tower Defense v3 · Korean','타워 디펜스 v3')+' ↗</a></div>'
+ $('content').innerHTML=tag('World Battle / 05')+'<h2>'+L('New campaign','새 게임')+'</h2><div class="grid"><select id="region">'+Object.entries(MODES).map(([k,v])=>'<option value="'+k+'" '+(k===s.key?'selected':'')+'>'+v[1-lang]+'</option>').join('')+'</select>'+minor((g.me?L('Starting over replaces this campaign.','새로 시작하면 현재 판이 초기화됩니다.'):L('Choose a battlefield','전장 선택')))+btn(g.me?L('Start over','새로 시작'):L('Play','게임 시작'),'','→','primary')+'<a href="classic.html">'+L('Classic & multiplayer','기존 전투 · 친구 대전')+' ↗</a><a href="defense.html">'+L('Tower Defense v3 · Korean','타워 디펜스 v3')+' ↗</a></div>'
  $('content').querySelector('button').onclick=()=>{start($('region').value);dlg.close();$('title').hidden=true};dlg.showModal()
 }
 $('menu').onclick=menu
@@ -217,7 +235,9 @@ $('help').onclick=()=>{
  L('Auto skips the amber city-states. Buy passage, trade or order a siege. Deposits belong to the conqueror if a bank falls. A trailing realm with at most three lands and two surviving rivals can sign a pact.','자동 진격은 황토색 중립국을 건너뜁니다. 통행권을 사거나 거래하거나 직접 공성할 수 있습니다. 은행이 함락되면 예금은 점령자에게 넘어갑니다. 경쟁국이 둘 이상이고 선두보다 뒤처진 3개 영토 이하의 세력은 동맹을 맺을 수 있습니다.'),
  L('Hold 60% of the map or take all rival capitals. Capitals are protected for 60 seconds. At 15 minutes most land wins, then most gold.','지도 60%를 차지하거나 상대 수도를 모두 점령하세요. 수도는 첫 60초간 보호됩니다. 15분 뒤 영토 수, 동률이면 금화로 승부를 가릅니다.'),
  L('Drag to pan. Pinch or scroll to zoom. ◎ returns home. ↔ fits the map.','드래그로 이동하고 두 손가락이나 휠로 확대합니다. ◎ 본진 · ↔ 전체 지도')
- ].map(s=>'<p>'+s+'</p>').join('')+quote(0)+quote(1)+quote(2)
+ ].map(s=>'<p>'+s+'</p>').join('')+quote(0)+quote(1)+quote(2)+minor('Pixel art · Kenney / Jersey 10 / Jua')
+ $('content').querySelector('h2').insertAdjacentHTML('afterend','<button id="musicless"></button>')
+ $('musicless').onclick=toggleAudio;soundLabel()
  dlg.showModal()
 }
 $('close').onclick=()=>dlg.close()
@@ -251,6 +271,7 @@ function frame(now){
   save()
  }
  if(now-saved>2000){save();saved=now}
+ for(const [kind,i,j] of g.events)if(j===0&&kind==='take')playFx('coin')
  draw();board.draw(now,sel,peek);requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)

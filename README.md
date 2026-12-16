@@ -1,10 +1,16 @@
-# World Battle
+# World Battle · Frontiers
 
-[공식 플레이 · GitHub Pages](https://mkmdivy.github.io/Worldbattle/) · [기존 전투와 친구 대전](https://mkmdivy.github.io/Worldbattle/classic.html)
+[Play on GitHub Pages](https://mkmdivy.github.io/Worldbattle/) · [Classic and multiplayer](https://mkmdivy.github.io/Worldbattle/classic.html) · [Tower Defense v3](https://mkmdivy.github.io/Worldbattle/defense.html)
 
-기본 게임은 타워 디펜스 v3입니다. 무료 타워를 세우고 첫 점령 후 강화와 확장 중 하나를 선택하세요. 세 지역부터 본진으로 적이 진격합니다. 영토 75%를 확보하고 최종 웨이브를 버티면 승리합니다. 연구 12단계와 황금 궁전 반복 강화를 활용하세요.
+Pick your capital, then a neighbour. Take Beijing for trade or Osaka for reach. Every province raises troops. A city-state can sell passage, lend gold or lose its vault to whoever takes it. The first capture pauses the game.
 
-공식 배포는 이 저장소의 main 브랜치 루트에서 진행합니다. 타워 모드 테스트는 `node --test test/tower.test.mjs`로 실행합니다.
+본진을 정하고 첫 출정지를 고르세요. 베이징은 수입을, 오사카는 사거리를 늘려 줍니다. 첫 점령 뒤에는 시간이 멈춥니다. 황금색 중립국을 누르면 거래 조건과 점령할 때 가져갈 국고를 비교할 수 있습니다.
+
+English is the default. Change language during play without resetting your campaign. Games are saved on this browser. The older modes have separate saves.
+
+[Roadmap](ROADMAP.md) · [Pixel art and fonts](art/PIXEL-CREDITS.md) · [Audio credits](CREDITS.md)
+
+Run `node --test test/realms.test.mjs` from the repository root. GitHub Pages serves the root of `main`.
 
 ## 기존 전투
 

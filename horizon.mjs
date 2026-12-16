@@ -160,7 +160,7 @@ export function horizon(canvas){
    }
   }
   for(let i=0;i<110;i++){
-   const h=(i*17)%65,x=sun+Math.sin(i*31+t/2400)*(5+h*.78)
+   const h=(i*17)%65,x=sun+Math.sin(i*157.3+t/2400)*(5+h*.78)
    if(x<mid-87*unit||h>H*.09)box(x,sea+1+h,2+(i%8),1,i%2?'#fff1b7':'#ffc37f')
   }
   for(let i=0;i<9;i++){

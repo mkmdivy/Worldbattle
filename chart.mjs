@@ -65,7 +65,7 @@ function motif(t,capital,selected){
   if(level(t)>2)keep(21,41,5,12,true)
   if(v==='state2')sprite(c,'dungeon',97,22,35,16)
  }
- if(t.p>=0||t.state||selected){box(33,2,1,13,ink);box(34,2,11,7,ink);box(34,3,10,5,tint);box(44,4,3,5,ink);box(44,5,2,3,tint)}
+ if(t.p>=0||t.state||selected){box(42,8,1,16,ink);box(43,8,11,7,ink);box(43,9,10,5,tint);box(53,10,3,5,ink);box(53,11,2,3,tint)}
  stamps.set(key,cn);return cn
 }
 const clamp=(v,l,h)=>Math.max(l,Math.min(v,h))
@@ -105,7 +105,7 @@ export class Chart{
  focus(i){let a=this.game().w.cells[i];this.x=a.x;this.y=a.y;this.z=clamp(Math.min(this.w/76,this.h/76),3.65,9);this.y+=Math.min(12,this.h*.119/this.z);if(this.w>this.h*1.6&&this.h<470)this.x+=this.w*.16/this.z;else if(this.w>700&&i===126)this.x-=this.w*.09/this.z}
  fit(){
   let [l,t,r,b]=this.game().map.bounds
-  this.z=Math.min(this.w*.92/(r-l+14),this.h*.60/(b-t+25));this.x=(r+l)/2;this.y=(b+t)/2+this.h*.09/this.z
+  this.z=Math.min(this.w*.92/(r-l+14),this.h*.60/(b-t+25));this.x=(r+l)/2;this.y=(b+t)/2+this.h*.106/this.z
  }
  draw(now,sel,peek){
   const g=this.game(),s=g.s,c=this.c,z=this.z,tiles=g.tiles,cells=g.w.cells,base=tiles[sel],reachable=new Set()
@@ -176,7 +176,17 @@ export class Chart{
   this.fx=this.fx.filter(o=>now-o.born<640)
   for(const {e:[kind,i,j],born} of this.fx){
    const a=cells[i],f=(now-born)/640;c.globalAlpha=1-f
-   if(kind==='shot')line(a,cells[j],'#fff393',.7)
+   if(kind==='shot'){
+    const b=cells[j],p=Math.min(1,f*2.7),v=Math.max(0,p-.23)
+    const at=q=>({x:a.x+(b.x-a.x)*q,y:a.y+(b.y-a.y)*q-Math.sin(q*Math.PI)*4})
+    const dot=at(p);line(at(v),dot,'#ffe458',.6);rect(dot.x-.62,dot.y-.62,1.24,1.24,'#fff8d2')
+   }else if(kind==='take'||kind==='upgrade'){
+    for(let n=0;n<12;n++){
+     let theta=Math.PI*n/6,rad=3+8*f
+     rect(a.x+Math.cos(theta)*rad,a.y+Math.sin(theta)*rad+3*f*f,1-.48*f,1-.48*f,n%2?'#ffde64':'#fffaba')
+    }
+    label(kind==='take'?'+9 G':'Lv.'+level(tiles[i]),a.x,a.y-5-8*f,3.8,'#ffec85')
+   }
    else{c.strokeStyle=kind==='take'?colors[j]:'#fff';c.lineWidth=.7;c.beginPath();c.arc(a.x,a.y,4+10*f,0,7);c.stroke()}
   }
   c.restore()
