@@ -10,7 +10,7 @@
   <link rel="preload" href="art/title.webp" as="image">
   <link rel="preload" href="art/cover.webp" media="(min-aspect-ratio: 1/1)" as="image">
   <link rel="preload" href="art/cover-mobile.webp" media="(max-aspect-ratio: 1/1)" as="image">
-  <link rel="stylesheet" href="game.css?v=royal2">
+  <link rel="stylesheet" href="game.css?v=sprint1">
 </head>
 <body>
   <main id="stage">
@@ -30,6 +30,7 @@
       </div>
       <div id="launch">
         <button id="tCont" class="continue" hidden></button>
+        <button id="daily" disabled></button>
         <div id="modes"><button id="modeWorld"></button><button id="modeRelic"></button></div>
         <button id="arena" class="arena">
           <span id="arenaPic"></span><span id="arenaTitle"></span><i></i><span id="arenaMeta"></span><span class="switch" data-icon="swap"></span>
@@ -58,6 +59,7 @@
       <div id="routeBar" hidden><button id="routeFocus"></button><button id="routeCancel" data-icon="close"></button></div>
       <button id="stronghold" hidden></button>
       <button id="strike" hidden></button>
+      <div id="milestone" aria-hidden="true"></div>
       <div id="prompt"></div>
       <div id="status" role="status" aria-live="polite"></div>
       <div id="combo" hidden>
@@ -79,6 +81,6 @@
     <dialog id="modal"><div class="panel-top"><span id="modalIcon"></span><h2 id="modalTitle"></h2><button class="round close" data-icon="close" id="close" aria-label="닫기"></button></div><div id="content"></div><div id="foot"></div></dialog>
     <div id="notice" role="status" aria-live="polite"></div>
   </main>
-  <script type="module" src="game.mjs?v=royal2"></script>
+  <script type="module" src="game.mjs?v=sprint1"></script>
 </body>
 </html>

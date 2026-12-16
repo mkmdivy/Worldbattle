@@ -1,5 +1,5 @@
-import {beginGesture,moveGesture,armGesture,momentum,glide,pinch,HOLD} from './gestures.mjs?v=royal2'
-import {marchProgress,realms,dist} from './engine.mjs?v=royal2'
+import {beginGesture,moveGesture,armGesture,momentum,glide,pinch,HOLD} from './gestures.mjs?v=sprint1'
+import {marchProgress,realms,dist} from './engine.mjs?v=sprint1'
 export const TEAM=['#3486f4','#f35952','#29bb74','#ffb82c']
 const EDGE=['#123d9c','#a32f3c','#107552','#b86015']
 const LIGHT=['#8bcbff','#ff9d79','#98eda4','#ffe16f']

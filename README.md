@@ -59,3 +59,16 @@ In Relic Rush, the gold expedition button hires 20 troops for 35 gold. They take
 ## Map and touch controls
 
 Tap any destination for a campaign order. Swipe anywhere on a touchscreen to move the map, including over your own towns. To move a specific squad, hold its city for 235 ms until the ring fills, then drag to the destination. On desktop, drag a friendly squad directly or hold Shift while dragging to pan. A coral arrow means the order is invalid. No automatic campaign will start from an invalid drag. Use the layers button or T to switch to a tactical view with simplified terrain and centered troop counts.
+
+## Daily Blitz
+
+[Today's challenge](https://mkmdivy.github.io/Worldbattle/?v=sprint1#daily) has a 120-second match clock, a UTC date seed and an independent local save. Choose one of three perks before play, at 35 seconds and at 75 seconds. The match clock stops during each draft. Replaying a date reproduces its initial conditions. The challenge ends on elimination, victory or timeout. Progress is local to this browser. The share action offers a result and a link that opens the current UTC challenge.
+
+Score = 20 × captures + 30 × peak lands + 150 × capitals taken + 40 × longest combo + 50 × completed missions. Medals start at 800, 1800 and 3200. The HUD compares five-second splits against the personal best. There is no global score service.
+
+## Release plan
+
+1. First match. Guide players through one attack, rally, and opening the shop. Existing saves remain playable.
+2. Repeat play. Add a daily fixed start, three perk choices and personal best comparisons without changing friend matches.
+3. Launch checks. Test restored simulations, score thresholds and all 27 perk combinations. Verify the public daily route, save isolation and share controls.
+4. Before a wider release. Evaluate frame times on physical Android and iOS devices, check touch targets and text wrapping, stress-test full WebRTC rooms on mixed networks and playtest medal thresholds. Treat these as open checks until measured.
