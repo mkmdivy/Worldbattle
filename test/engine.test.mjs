@@ -614,3 +614,54 @@ test('Arrival time includes every remaining leg, partial travel and expedition t
   m.expedition=0
   assert.equal(eta(g,m),1.3)
 })
+
+const {dailyMatch,dayKey,choose,decision,medal,record,score}=await import(new URL('blitz.mjs',root))
+test('Daily starts repeat across devices, change at UTC midnight and pause for decisions',()=>{
+  const day=dayKey(new Date('2026-12-17T00:15:00+01:00'))
+  assert.equal(day,'2026-12-16')
+  const g=dailyMatch(Match,w,day),copy=dailyMatch(Match,w,day)
+  assert.deepEqual(snapshot(g),snapshot(copy))
+  assert.notEqual(g.region,dailyMatch(Match,w,'2026-12-17').region)
+  g.step(.08);assert.equal(g.t,0)
+  assert.equal(choose(g,0,9),false)
+  const n=g.me.total
+  assert.ok(choose(g,0,0));assert.equal(g.me.total,n+16)
+  assert.ok(!choose(g,0,0))
+  while(g.t<35)g.step(.08)
+  const when=g.t
+  g.step(.08);near(g.t,when);assert.equal(decision(g),1)
+  const income=g.income(g.me)
+  assert.ok(choose(g,1,2));near(g.income(g.me),income*2)
+})
+test('Daily random state resumes exactly across save, including later drafts and score splits',()=>{
+  const g=dailyMatch(Match,w,'2026-12-16')
+  choose(g,0,1)
+  for(let i=0;i<200;i++)g.step(.08)
+  const h=Match.restore(w,snapshot(g))
+  for(const game of [g,h]){
+    for(let i=0;i<1501&&!game.over;i++){
+      const k=decision(game)
+      if(k>=0)choose(game,k,1)
+      game.step(.08)
+    }
+    assert.ok(game.over&&game.t<=120)
+  }
+  assert.deepEqual(g.own,h.own);assert.deepEqual(g.arm,h.arm)
+  assert.deepEqual(g.blitz,h.blitz)
+  assert.equal(score(g.me),score(h.me))
+  const best=record(null,g)
+  assert.equal(record(best,g).runs,2)
+  assert.deepEqual([799,800,1800,3200].map(medal),[0,1,2,3])
+})
+test('All 27 daily builds resolve with legal perk choices and no invalid troop stacks',()=>{
+  for(let n=0;n<27;n++){
+    const g=dailyMatch(Match,w,'2026-12-17')
+    for(let f=0;f<1510&&!g.over;f++){
+      const k=decision(g)
+      if(k>=0)assert.ok(choose(g,k,Math.floor(n/3**k)%3))
+      g.step(.08)
+    }
+    assert.ok(g.over&&g.t<=120)
+    assert.ok(g.map.ids.every(i=>g.arm[i]>=1&&g.arm[i]<=99))
+  }
+})

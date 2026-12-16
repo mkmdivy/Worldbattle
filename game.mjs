@@ -1,8 +1,10 @@
-import {expedition,direct,clearOrder,powers,spend,priceOf,contract,supplyTargets} from './campaign.mjs?v=royal2'
-import {initSound,playFx,duckVoice,preloadAudio,mix,stopVoice,voiceCue} from './audio.mjs?v=royal2'
-import {partyRoom,linkRoom,command,duelFrame,receiveFrame} from './duel.mjs?v=royal2'
-import {eta,chainWindow,RUSH,MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs?v=royal2'
-import {BattleMap,preload,TEAM,uniform} from './map.mjs?v=royal2'
+import {dayKey,dailyMatch,decision,choose,score,picks,medals,medal,record} from './blitz.mjs?v=sprint1'
+let pace=null,lesson=0
+import {expedition,direct,clearOrder,powers,spend,priceOf,contract,supplyTargets} from './campaign.mjs?v=sprint1'
+import {initSound,playFx,duckVoice,preloadAudio,mix,stopVoice,voiceCue} from './audio.mjs?v=sprint1'
+import {partyRoom,linkRoom,command,duelFrame,receiveFrame} from './duel.mjs?v=sprint1'
+import {eta,chainWindow,RUSH,MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs?v=sprint1'
+import {BattleMap,preload,TEAM,uniform} from './map.mjs?v=sprint1'
 
 const $=id=>document.getElementById(id)
 const shapes={
@@ -72,7 +74,7 @@ function duelMenu(invite=''){
 }
 function connectRoom(code,host){
   disconnect()
-  const url=location.origin+location.pathname+'?v=royal2#join='+code
+  const url=location.origin+location.pathname+'?v=sprint1#join='+code
   modal('wait',tx('친구 대전','Online duel'),ico(0),'<div class="duelPair">'+heroArt(0)+'<strong>VS</strong>'+heroArt(1)+'</div><p id="linkState" class="sub">'+tx('연결 중…','Connecting…')+'</p>'+
     (host?'<div id="invite" hidden><strong>'+code+'</strong><input readonly id="url" aria-label="Invite URL"><div class="joinRow"><button class="btn-blue" id="copyLink">'+tx('링크 복사','Copy link')+'</button><button class="gold" id="shareLink">'+tx('초대하기','Share')+'</button></div></div>':'')+
     '<p class="instruction">'+tx('연결이 끝날 때까지 이 창을 열어 두세요.','Keep this window open until the connection is ready.')+'</p>')
@@ -178,10 +180,74 @@ function remote(...args){
   if(!room||room.host||!G?.duel)return false
   room.send({type:'cmd',args});return true
 }
+const dailyKey=day=>'sprint_'+day
+const dailyBest=day=>read(dailyKey(day),null)
+const medalNames=()=>[tx('도전자','Challenger'),tx('동메달','Bronze'),tx('은메달','Silver'),tx('금메달','Gold')]
+function dailyIntro(){
+  const day=dayKey(),game=dailyMatch(Match,W,day),best=dailyBest(day)
+  const place=esc(W.cards[game.me.code].name[pref.lang])
+  const info=tx('120초 동안 최대한 많은 점수를 모으세요. 수도를 잃으면 도전이 끝납니다.','Score as much as possible in 120 seconds. Your run ends if your capital falls.')
+  modal('dailyIntro',tx('오늘의 속공전','Daily Blitz'),badge(1),
+    '<div class="dailyIntro">'+heroArt(game.me.hero)+'<div><small>'+day+' UTC</small><h3>'+place+' · '+MODES[game.region][pref.lang]+'</h3><span>'+game.players.length+tx('진영 · 매일 같은 조건으로 재도전',' factions · Identical starts today')+'</span></div></div>'+
+    '<p class="intro">'+info+'</p>'+stats(medals.map((v,i)=>[v,medalNames()[i+1]]))+
+    '<p class="instruction">'+tx('점령 20점 · 최대 영토 한 칸당 30점 · 수도 격파 150점 · 최고 콤보 한 단계당 40점 · 임무 완료 50점','20 per capture · 30 per peak tile · 150 per capital · 40 per best combo step · 50 per mission')+'</p>'+
+    '<p class="sub">'+tx('오늘의 최고점 ','Best today ')+(best?.best||0)+' · '+tx('도전 ','Runs ')+(best?.runs||0)+'</p>',
+    '<button class="gold" id="startDaily">'+tx('특성 선택하기','Choose a perk')+'</button>')
+  bind('startDaily',()=>newRound({daily:day}))
+}
+function draft(){
+  const k=decision(G)
+  if(k<0)return
+  const cards=picks[k].map(([id,ko,en,d,detail],index)=>'<button class="draftCard" data-pick="'+index+'">'+badge(id)+'<span><b>'+esc(tx(ko,en))+'</b><small>'+esc(tx(d,detail))+'</small></span><i>›</i></button>').join('')
+  modal('draft',tx('특성 선택','Choose a perk')+'  '+(k+1)+'/3',badge(4),
+    '<div class="draftHead">'+tx('하나를 고르면 전투가 시작됩니다','Choose one to continue')+' · '+fmt(Math.ceil(G.remaining))+'</div>'+cards+
+    '<p class="instruction">'+tx('시작할 때, 35초, 75초에 한 번씩 선택합니다. 선택 중에는 시간이 멈춥니다.','Choose at the start, 35s and 75s. The clock stops while you choose.')+'</p>',
+    '<button id="leaveDraft" class="btn-dark">'+tx('저장 후 나가기','Save & exit')+'</button>')
+  $('close').hidden=true
+  bind('leaveDraft',()=>{save();lobby()})
+  onMany('pick',v=>{
+    if(!choose(G,k,+v))return
+    hide();acc=0;readyAt=performance.now()+280;effect('level')
+    message(picks[k][+v][1+pref.lang]+' · '+picks[k][+v][3+pref.lang],1800)
+    if(k===0)hint(tx('초록색 추천 공격을 누르세요. 3연속 점령하면 돌파!','Tap the green attack. Chain 3 captures to rush!'),5200)
+    hud(true);save()
+  })
+}
+function dailyResult(){
+  const g=G,p=g.me,day=g.blitz.day,old=dailyBest(day),best=record(old,g),points=score(p)
+  phase='result';paused=true;endAt=0
+  const persisted=store(dailyKey(day),best)
+  store('dailySave',null)
+  const tier=medal(points),title=medalNames()[tier],delta=points-(old?.best||0)
+  const banner=old&&delta>0?tx('최고 기록 경신!','New personal best!'):tx('속공전 결과','Blitz results')
+  const share='World Battle · '+day+' · '+title+' · '+points+tx('점',' pts')+' · ×'+(p.best||0)+'\n'+location.origin+location.pathname+'?v=sprint1#daily'
+  modal('result',banner,badge(4),'<div class="endScore tier'+tier+'"><b>'+title+'</b><strong>'+points+'</strong><small>'+tx('최고점 ','Best ')+best.best+' · '+(tier===3?tx('최고 등급 달성','Top medal earned'):tx('다음 메달까지 ','Next medal in ')+(medals[tier]-points))+'</small></div>'+
+    stats([[p.took,tx('점령','Captures')],[p.maxLands,tx('최대 영토','Peak lands')],[p.best||0,tx('최고 콤보','Best combo')]])+
+    '<div class="draftSummary">'+g.blitz.choices.map((n,k)=>'<span>'+badge(picks[k][n][0])+picks[k][n][1+pref.lang]+'</span>').join('')+'</div>'+
+    '<p class="instruction">'+(persisted?tx('기록은 이 브라우저에 저장됩니다.','Saved in this browser.'):tx('기록을 저장하지 못했습니다.','Could not save your score.'))+'</p><button class="btn-blue shareRun" id="shareRun">'+tx('기록 공유','Share result')+'</button><textarea id="copyRun" readonly hidden></textarea>',
+    '<button class="btn-dark" id="resultHome">'+tx('메인 화면','Home')+'</button><button class="gold" id="retryDaily">'+tx('다시 도전','Retry')+'</button>')
+  bind('resultHome',lobby);bind('retryDaily',()=>newRound({daily:day}))
+  bind('shareRun',async()=>{
+    try{
+      if(navigator.share){await navigator.share({text:share});return}
+      await navigator.clipboard.writeText(share);$('shareRun').textContent=tx('복사 완료','Copied')
+    }catch(e){if(e.name!=='AbortError'&&$('copyRun')){const field=$('copyRun');field.hidden=false;field.value=share;field.select()}}
+  })
+  effect(tier?'crown':'level')
+}
+function blitzHud(){
+  const b=G.blitz,points=score(G.me),previous=pace?.splits?.[b.splits.length-1]
+  const delta=b.splits.at(-1)-previous,step=medal(points)
+  const note=Number.isFinite(delta)?' · '+(delta>=0?'+':'')+delta:''
+  $('goal').textContent=points+tx('점',' pts')+note
+  $('race').firstElementChild.style.width=Math.min(100,points/(medals[step]||medals[2])*100)+'%'
+  $('timer').classList.toggle('ahead',delta>0)
+}
+
 function logResult(){
   const p=G.me
   if(!p)return
-  history.unshift({hero:p.hero,code:p.code,win:G.winner===p.id,lands:p.lands,t:G.t,region:G.region,best:p.best||0,duel:!!G.duel})
+  history.unshift({daily:G.blitz?score(p):null,hero:p.hero,code:p.code,win:G.winner===p.id,lands:p.lands,t:G.t,region:G.region,best:p.best||0,duel:!!G.duel})
   history=history.slice(0,40);store('history',history)
 }
 function duelResult(){
@@ -213,7 +279,7 @@ function save(){
   if(G?.duel)return
   if(!G||G.over||phase!=='battle')return
   const snapshot=G.snapshot()
-  if(!store('save',snapshot)&&!saveError){saveError=true;notify(tx('이 브라우저에서 자동 저장을 사용할 수 없습니다.','Local saves are unavailable.'))}
+  if(!store(G.blitz?'dailySave':'save',snapshot)&&!saveError){saveError=true;notify(tx('이 브라우저에서 자동 저장을 사용할 수 없습니다.','Local saves are unavailable.'))}
 }
 function enableAudio(){
   initSound(()=>pref)
@@ -268,6 +334,9 @@ function syncLobby(){
   $('modeWorld').classList.toggle('picked',!pref.relic)
   $('modeRelic').classList.toggle('picked',pref.relic)
   $('playText').textContent=!booted?tx('전장 준비 중','Loading'):pref.watch?tx('관전 시작','Spectate'):tx('전투 시작','Play')
+  const d=dayKey(),last=dailyBest(d),run=read('dailySave')?.state?.blitz
+  $('daily').disabled=!booted
+  $('daily').innerHTML=badge(1)+'<span><b>'+tx('오늘의 속공전','Daily Blitz')+'</b><small>'+(run?.day===d?tx('이어서 도전','Resume run'):last?tx('최고점 ','Best ')+last.best:tx('매일 바뀌는 출발지','A new start every day'))+'</small></span><strong>120s ›</strong>'
   $('tPlay').disabled=!booted
   $('duel').disabled=!booted
   $('duel').innerHTML=heroArt(1)+tx('친구와 대전','Play online')+'<small>2 ~ 24</small>'
@@ -301,7 +370,7 @@ function hide(clear=true){
 }
 function closePopup(){
   if(popup==='wait'||popup==='duel')disconnect()
-  if(popup==='result')return
+  if(popup==='result'||popup==='draft')return
   if(popup==='rules'&&languageReturn==='pause'){languageReturn=null;showSettings(true);return}
   hide()
 }
@@ -404,9 +473,9 @@ function codex(){
 }
 const stats=items=>'<div class="stats">'+items.map(([v,k])=>'<div><strong>'+esc(v)+'</strong><small>'+k+'</small></div>').join('')+'</div>'
 function records(){
-  const list=history.slice(0,40),wins=list.filter(e=>e.win).length
-  const html=stats([[list.length,tx('최근 전투','Battles')],[wins,tx('승리','Wins')],[list.length?Math.round(wins/list.length*100)+'%':'0%',tx('승률','Win rate')]])+
-    (list.length?'<div class="history-list">'+list.map(e=>'<div>'+heroArt(e.hero)+'<div><b>'+(e.duel?'1:1 · ':'')+esc(W.cards[e.code]?.name[pref.lang]||e.code)+'</b><small>'+MODES[e.region][pref.lang]+' · '+fmt(e.t)+' · '+e.lands+tx('칸',' tiles')+(e.best?' · ×'+Number(e.best):'')+'</small></div><strong>'+(e.win?tx('승리','Victory'):tx('패배','Defeat'))+'</strong></div>').join('')+'</div>':'<div class="empty">'+ico(3)+tx('아직 완료한 전투가 없습니다.','No finished battles yet.')+'</div>')
+  const list=history.slice(0,40),matches=list.filter(e=>e.daily==null),wins=matches.filter(e=>e.win).length
+  const html=stats([[list.length,tx('최근 전투','Battles')],[wins,tx('승리','Wins')],[matches.length?Math.round(wins/matches.length*100)+'%':'0%',tx('일반전 승률','Match win rate')]])+
+    (list.length?'<div class="history-list">'+list.map(e=>'<div>'+heroArt(e.hero)+'<div><b>'+(e.daily!=null?tx('속공전 ','Blitz ')+e.daily+' · ':e.duel?tx('친구전 · ','Online · '):'')+esc(W.cards[e.code]?.name[pref.lang]||e.code)+'</b><small>'+MODES[e.region][pref.lang]+' · '+fmt(e.t)+' · '+e.lands+tx('칸',' tiles')+(e.best?' · ×'+Number(e.best):'')+'</small></div><strong>'+(e.daily!=null?medalNames()[medal(e.daily)]:e.win?tx('승리','Victory'):tx('패배','Defeat'))+'</strong></div>').join('')+'</div>':'<div class="empty">'+ico(3)+tx('아직 완료한 전투가 없습니다.','No finished battles yet.')+'</div>')
   modal('records',tx('전투 기록','Battle records'),ico(3),html+'<p class="minor">'+tx('이 기기에서 끝낸 최근 40경기를 기록합니다.','Shows the last 40 rounds completed on this device.')+'</p>')
 }
 function canBuy(p,v){
@@ -477,6 +546,7 @@ function focusCity(i){
 }
 function upgrades(){
   const p=G.me;if(!p?.alive)return
+  if(lesson===3){lesson=0;store('guided',true);hint('',0);effect('level')}
   const defs=[[6,tx('병력 생산','Recruitment'),tx('모든 영토의 생산 속도 +20%','Recruitment +20% on all lands')],[0,tx('돌격 훈련','Assault'),tx('공격 시 전투력 +13.5%','Attacking power +13.5%')],[14,tx('방어 진형','Fortification'),tx('수비 시 방어력 +13.5%','Defensive power +13.5%')]]
   const items=defs.map(([ic,k,d],i)=>{
     const price=cost(p,i),lvl=p.level[i]
@@ -491,6 +561,14 @@ function upgrades(){
   bind('applyUp',()=>hide())
 }
 function rankModal(){
+  if(G.blitz){
+    const p=G.me,b=G.blitz
+    modal('rank',tx('속공전 점수','Blitz score'),badge(4),stats([[score(p),tx('현재 점수','Score')],[pace?.best||0,tx('오늘의 최고','Best today')],[medalNames()[medal(score(p))],tx('메달','Medal')]])+
+      '<div class="draftSummary">'+b.choices.map((v,k)=>'<span>'+badge(picks[k][v][0])+picks[k][v][1+pref.lang]+'</span>').join('')+'</div>'+
+      '<p class="instruction">'+tx('점령 20점 · 최대 영토 한 칸당 30점 · 수도 격파 150점 · 최고 콤보 한 단계당 40점 · 임무 완료 50점','20 per capture · 30 per peak tile · 150 per capital · 40 per best combo step · 50 per mission')+'</p>'+
+      '<p class="sub">'+tx('점수 옆의 차이는 5초마다 내 최고 기록과 비교한 값입니다.','The difference beside your score compares against your best run every five seconds.')+'</p>')
+    return
+  }
   const html=G.ranks.map((p,i)=>'<div class="rank-line '+(p.id===G.human?'mine':'')+'"><b>'+(i+1)+'</b>'+heroArt(p.hero)+'<div><b>'+esc(W.cards[p.code].name[pref.lang])+' '+(p.id===G.human?tx('(나)','(You)'):p.bot?'BOT':G.duel?'LIVE':'')+'</b><small>'+(p.alive?tx('병력 ','Troops ')+p.total+' · '+tx('격파 ','Defeated ')+p.kills:tx('탈락','Eliminated'))+'</small></div><strong>'+(G.relic!=null?Math.floor(p.points)+tx('초','s'):p.lands+tx('칸',' tiles'))+'</strong></div>').join('')
   modal('rank',tx('전장 순위','Battle rankings'),ico(3),html+'<p class="instruction">'+(G.relic!=null?tx('보물을 누적 90초 보유하거나 종료 시 보유 시간 1위로 생존하세요.','Hold for a total of 90s or survive with the most time.'):G.royale?tx('마지막까지 생존하거나 시간 종료 시 영토 1위를 달성하세요.','Survive or lead on land at timeout.'):tx('전체 영토의 60%인 '+G.map.goal+'칸을 차지하면 즉시 승리합니다.','Take '+G.map.goal+' tiles (60% of the map) for immediate victory.'))+'</p>')
 }
@@ -505,13 +583,17 @@ function lobby(){
   hide(false);phase='lobby';paused=true;G=null;map.g=null;map.placing=false;placing=null;endAt=0
   $('lobby').hidden=false;$('match').hidden=true;resume=Match.restore(W,read('save'));syncLobby()
 }
-function newRound({duel=null,saved=null,spawn=null,bonus=null,watch=pref.watch}={}){
+function newRound({daily=null,duel=null,saved=null,spawn=null,bonus=null,watch=pref.watch}={}){
   hide(false);phase='battle';paused=false;placing=null;map.placing=false;acc=0;endAt=0;queueBonus=null
-  G=duel||saved||new Match(W,{region:pref.region,diff:pref.difficulty,relic:pref.relic,slots:seats(pref),watch,spawn,bonus})
-  if(saved){
+  G=daily?dailyMatch(Match,W,daily):duel||saved||new Match(W,{region:pref.region,diff:pref.difficulty,relic:pref.relic,slots:seats(pref),watch,spawn,bonus})
+  pace=G.blitz?dailyBest(G.blitz.day):null
+  $('match').classList.toggle('blitz',!!G.blitz)
+  $('timer').classList.remove('ahead')
+  if(saved&&!G.blitz){
     Object.assign(pref,{region:G.region,relic:G.relic!=null,difficulty:G.diff,royal:G.royale?G.players.length:0,slots:G.royale?[0,1,2,3]:G.players.map(p=>p.slot),watch:G.human===-1})
     savePref()
   }
+  lesson=!saved&&!G.duel&&!G.blitz&&G.me&&G.relic==null&&!read('guided',false)?1:0
   G.emit=onEvent;G.selected=-1;$('match').classList.remove('rushing');delete $('combo').dataset.key
   $('lobby').hidden=true;$('match').hidden=false;$('welcome').hidden=true
   $('status').textContent='';$('prompt').textContent='';$('combo').hidden=true;$('notice').textContent=''
@@ -524,7 +606,12 @@ function newRound({duel=null,saved=null,spawn=null,bonus=null,watch=pref.watch}=
     if(!saved){voiceAt=-1e9;speak(c.code,false,G.royale?'royale':'intro')}
     if(!saved)hint(G.relic!=null?tx('원정대를 보내 보물 도시를 총 90초 지키세요','Send an expedition and hold the relic for 90s total'):tx('한 번 눌러 진격 · 길게 눌러 부대 이동','Tap to advance · Hold and drag a squad'),4800)
   }
+  if(lesson)hint(tx('1/3  초록색 추천 공격이나 이웃 도시를 누르세요','1/3  Tap Attack or a neighboring town'),9500)
   readyAt=performance.now()+(saved?0:1700);lastTime=performance.now();hud(true);save()
+  if(G.blitz){
+    map.home(true);map.draw(performance.now())
+    if(decision(G)>=0)draft()
+  }
 }
 function play(){
   effect()
@@ -535,6 +622,13 @@ function play(){
   newRound()
 }
 let buzzAt=-1000
+function showMilestone(chain){
+  const el=$('milestone')
+  el.textContent='×'+chain+'  '+tx('돌파!','RUSH!')
+  if(!pref.motion||!el.animate)return
+  el.getAnimations().forEach(a=>a.cancel())
+  el.animate([{opacity:0,scale:.5},{opacity:1,scale:1.16,offset:.14},{opacity:1,scale:1,offset:.55},{opacity:0,translate:'0 -35px'}],{duration:860,easing:'ease-out'})
+}
 function feedback(e){
   if(e.auto||!pref.motion||popup||document.hidden)return
   const now=performance.now(),heavy=e.oldCap||e.gold>0
@@ -584,9 +678,13 @@ function onEvent(e){
   if(e.type==='depart'&&e.m.p===me&&e.m.auto)effect('send',e.m.at)
   if(e.type==='capture'){
     if(e.p===me){
+      if(e.chain&&[3,5,8].includes(e.chain))showMilestone(e.chain)
       effect(e.gold||e.oldCap?'breakthrough':e.chain>1?'chain':'coin',e.i)
       feedback(e)
       if(e.chain){$('welcome').hidden=true;hint('',0);$('status').textContent=''}
+      if(lesson===1&&!e.auto){
+        lesson=2;hint(tx('2/3  내 땅을 눌러 병력을 모으세요','2/3  Tap your own land to rally troops'),9500)
+      }
       if(e.gold||[3,5,8].includes(e.chain))speak(G.me.code,false,'power')
       if(e.oldCap||G.me.took===1&&!e.chain)message(W.cells[e.i].name[pref.lang]+tx(' 점령!',' captured!'))
     }
@@ -606,6 +704,7 @@ function onEvent(e){
 }
 function result(){
   logResult()
+  if(G.blitz){dailyResult();return}
   if(G.me){voiceAt=-1e9;speak(G.me.code,false,G.winner===G.human?'win':'lose')}
   if(G.duel){broadcast(true);duelResult();return}
   phase='result';paused=true;savePref();store('save',null);resume=null
@@ -669,6 +768,7 @@ function orderFeedback(i){
   map.signal(i)
   $('welcome').hidden=true;hint('',0)
   const friendly=G.own[i]===G.human
+  if(lesson===2&&friendly){lesson=3;hint(tx('3/3  전술 상점에서 보급과 강화를 확인하세요','3/3  Open Tactics to see supplies and upgrades'),9500)}
   effect('send',i)
   if(!friendly)speak(G.me.code,false,'attack')
   message(W.cells[i].name[pref.lang]+(friendly?tx(' 집결 시작',' · Rallying'):tx(' 진격 시작',' · Advancing')),1100)
@@ -759,6 +859,7 @@ function hud(force=false){
   $('clock').textContent=fmt(Math.ceil(G.remaining));$('timer').classList.toggle('hot',G.frenzy)
   $('goal').textContent=G.relic!=null?Math.floor((live?p:G.ranks[0]).points)+tx(' / 90초',' / 90s'):G.royale?tx('생존 ','Alive ')+G.live.length+' / '+G.players.length:(live?p.lands:G.ranks[0].lands)+' / '+G.map.goal+tx('칸',' tiles')
   $('race').firstElementChild.style.width=(G.relic!=null?(live?p:G.ranks[0]).points/90*100:G.royale?G.live.length/G.players.length*100:Math.min(100,(live?p.lands:G.ranks[0].lands)/G.map.goal*100))+'%'
+  if(G.blitz)blitzHud()
   $('speed').textContent=G.duel?(G.royale?'LIVE':'1:1'):pref.speed+'×'
   const leaders=G.royale?[...(live?[p]:[]),...G.ranks.filter(a=>a.alive&&(!live||a.id!==p.id))].slice(0,4):G.players
   set('scoreboard',leaders.map(a=>'<button class="faction '+(!a.alive?'out ':'')+(a.id===G.human?'mine':'')+'" style="--c:'+TEAM[a.slot]+'" data-faction="'+a.id+'" title="'+esc(W.cards[a.code].name[pref.lang])+'"><span class="coat">'+heroArt(a.hero)+'</span><span><small>'+esc(a.id===G.human?tx('나','You'):W.cards[a.code].name[pref.lang])+'</small><strong>'+(G.relic!=null?Math.floor(a.points)+'s':a.lands)+'</strong></span></button>').join(''))
@@ -792,7 +893,7 @@ function frame(now){
   if(G?.duel&&phase==='battle'&&popup==='upgrades'&&now-lastUI>=280){lastUI=now;refreshStore()}
   if(phase==='battle'&&G&&!paused&&now>=readyAt&&(!G.duel||room?.host)){
     acc+=dt*(G.duel?1:pref.speed)
-    while(acc>=.08&&!G.over){G.step(.08);acc-=.08}
+    while(acc>=.08&&!G.over){G.step(.08);acc-=.08;if(G.blitz&&decision(G)>=0){save();draft();break}}
     if(G.duel&&!G.over)broadcast()
     if(now-lastSaved>4200){lastSaved=now;save()}
   }
@@ -821,6 +922,11 @@ function setup(){
   window.speechSynthesis?.getVoices()
   for(const [id,value] of [['modeWorld',false],['modeRelic',true]])bind(id,()=>{pref.relic=value;savePref();syncLobby()})
   bind('duel',()=>duelMenu())
+  bind('daily',()=>{
+    const saved=Match.restore(W,read('dailySave'))
+    if(saved?.blitz?.day===dayKey())newRound({saved})
+    else dailyIntro()
+  })
   bind('tPlay',play);bind('tCont',()=>newRound({saved:resume}));bind('arena',arena);bind('tRules',()=>rules());bind('tSettings',()=>showSettings());bind('tCodex',codex);bind('tHistory',records);bind('tSound',soundToggle)
   $('strike').onpointerdown=()=>{pressedTarget=map.offer}
   bind('strike',e=>strikeNow(e.detail?pressedTarget:map.offer));bind('stronghold',defend)
@@ -872,6 +978,7 @@ async function boot(){
     const [board,grid,voices]=await Promise.all([get('board'),get('map'),get('voices'),preload()])
     W=prepareBoard(board,grid,voices);map=new BattleMap($('board'),W,grid,order)
     resume=Match.restore(W,read('save'));booted=true;setup();syncLobby()
+    if(location.hash==='#daily')$('daily').click()
     if(/^#join=[A-Z2-9]{10}$/.test(location.hash))duelMenu(location.hash.slice(6))
     requestAnimationFrame(frame)
   }catch(err){

@@ -1,4 +1,5 @@
-import {nextRelic,tickRelic,active,boost,tickCampaign,spend,clearOrder} from './campaign.mjs?v=royal2'
+import {dailyRandom,decision,score} from './blitz.mjs?v=sprint1'
+import {nextRelic,tickRelic,active,boost,tickCampaign,spend,clearOrder} from './campaign.mjs?v=sprint1'
 // World Battle. All gameplay is independent of the scene and DOM.
 export const MODES = {
   europe:   ['유럽','Europe',8,[-12,60,25,71]],
@@ -148,7 +149,7 @@ export function marchRate(g,m){
   if(m.expedition!=null)return .4
   const cells=g.world.cells
   const duration=Math.min(3,Math.max(.66,dist(cells[m.at],cells[m.path[0]])/17.32*.91))
-  return (active(g.players[m.p],'boots',g.t)?1.65:1)*(m.rush?1.5:1)*(g.perk(g.players[m.p],'horse')?1.25:1)*(g.frenzy?1.3:1)/duration
+  return (g.blitz&&m.p===g.human&&g.blitz.choices[0]===2?1.3:1)*(active(g.players[m.p],'boots',g.t)?1.65:1)*(m.rush?1.5:1)*(g.perk(g.players[m.p],'horse')?1.25:1)*(g.frenzy?1.3:1)/duration
 }
 export function eta(g,m){
   let total=(1-m.k)/marchRate(g,m)
@@ -244,9 +245,9 @@ export class Match{
   rate(i){
     const p=this.players[this.own[i]];if(!p)return 0
     const t=this.world.cells[i];const r=p.home===i?.64:t.city===2?.32:t.city===1?.23:.15
-    return r*(p.boost?2:1)*(this.perk(p,'supply')?1.4:1)*(1+p.level[0]*.2+boost(p))*(active(p,'chest',this.t)?2:1)*(this.contOwner[t.cont]===p.id?2:1)*(this.frenzy?1.7:1)
+    return r*(this.blitz&&p===this.me&&this.blitz.choices[2]===0?2:1)*(p.boost?2:1)*(this.perk(p,'supply')?1.4:1)*(1+p.level[0]*.2+boost(p))*(active(p,'chest',this.t)?2:1)*(this.contOwner[t.cont]===p.id?2:1)*(this.frenzy?1.7:1)
   }
-  income(p){return (.63+.075*p.lands+.21*p.mines)*(this.perk(p,'gold')?(p.code==='MC'?1.6:1.2):1)}
+  income(p){return (this.blitz&&p===this.me&&this.blitz.choices[1]===2?2:1)*(.63+.075*p.lands+.21*p.mines)*(this.perk(p,'gold')?(p.code==='MC'?1.6:1.2):1)}
   recruit(id,i){
     const p=this.players[id]
     if(this.over||!p?.alive||this.own[i]!==id||p.coins<18)return 0
@@ -303,10 +304,11 @@ export class Match{
   }
   strength(i,id,force){
     const p=this.players[id],def=this.players[this.own[i]]
-    const atk=force*(1+p.level[1]*.135+boost(p))*(active(p,'banner',this.t)?1.4:1)*(this.perk(p,'charge')?(p.code==='SM'?1.35:1.12):1)
+    const atk=force*(this.blitz&&p===this.me&&this.blitz.choices[1]===0?1.25:1)*(1+p.level[1]*.135+boost(p))*(active(p,'banner',this.t)?1.4:1)*(this.perk(p,'charge')?(p.code==='SM'?1.35:1.12):1)
     let guard=(this.capital(i)?1.35:1)*(this.world.cells[i].spec==='fort'?1.23:1)
     if(this.relic!=null&&this.capital(i))guard*=1.6
     if(def?.home===i&&def.guardUntil>this.t)guard*=1.8
+    if(this.blitz&&def===this.me&&this.blitz.choices[1]===1)guard*=1.35
     if(def)guard*=(1+def.level[2]*.135+boost(def))*(active(def,'wall',this.t)?1.4:1)*(this.perk(def,'guard')?(def.code==='VA'?1.4:1.15):1)
     return [atk,Math.max(1,this.arm[i])*guard]
   }
@@ -430,6 +432,7 @@ export class Match{
     if(impact>wall){
       this.arm[i]=Math.max(1,Math.min(HARD,Math.round(m.n*(1-wall/impact))))
       this.own[i]=m.p;this.acc[i]=0;this.players[m.p].took++;this.players[m.p].coins+=this.world.cells[i].city?6:3
+      if(this.blitz&&m.p===this.human&&this.blitz.choices[2]===1)this.arm[i]=Math.min(HARD,this.arm[i]+5)
       const reward=this.reward(m,i)
       if(oldCap){
         const loser=this.players[foe];clearOrder(loser);loser.alive=false;loser.home=-1;this.players[m.p].kills++
@@ -509,7 +512,7 @@ export class Match{
     }
   }
   step(dt){
-    if(this.over||dt<=0||!Number.isFinite(dt))return
+    if(this.over||this.blitz&&decision(this)>=0||dt<=0||!Number.isFinite(dt))return
     this.t=Math.min(this.limit,this.t+dt)
     if(!this.frenzy&&this.remaining<=this.limit*.2){this.frenzy=true;this.event('frenzy',{})}
     for(const i of this.map.ids){
@@ -536,6 +539,14 @@ export class Match{
       if(p.objective==null&&!p.plan&&p.next<=this.t&&(this.duel?p.assist:p.id!==this.human||this.auto))this.act(p.id)
     }
     if(this.relic!=null)tickRelic(this,dt)
+    if(this.blitz){
+      const b=this.blitz
+      while(b.splits.length<Math.floor((this.t+1e-6)/5))b.splits.push(score(this.me))
+      if(!this.me.alive||this.remaining<1e-6||this.live.length===1){
+        this.over=true;this.winner=this.ranks[0].id;this.event('finish',{id:this.winner})
+      }
+      return
+    }
     if(this.live.length===1||this.remaining<=0||this.live.some(p=>(this.relic!=null?p.points:p.lands)>=this.map.goal)){
       this.over=true;this.winner=this.ranks[0].id;this.event('finish',{id:this.winner})
     }
@@ -548,6 +559,11 @@ export class Match{
     if(!Array.isArray(g.players)||g.players.some(p=>p?.plan&&(!g.map.set.has(p.plan.source)||!g.map.nb[p.plan.source].includes(p.plan.target))) ||!Number.isInteger(g.human)||g.human< -1||g.human>=g.players.length||![g.acc,g.cd,g.own,g.arm].every(a=>Array.isArray(a)&&a.length===world.cells.length)||!Array.isArray(g.contOwner)||g.players.length>24||g.players.length<2||!Array.isArray(g.marches)||g.own?.length!==world.cells.length||g.arm?.length!==g.own.length||!Number.isFinite(g.t)||g.t<0||g.over||!g.players.every((p,id)=>p&&id===p.id&&world.cards[p.code]&&heroOf(p.code)===p.hero&&Array.isArray(p.level)&&p.level.length===3&&p.level.every(v=>Number.isInteger(v)&&v>=0&&v<=4)&&Number.isFinite(p.coins)&&Number.isInteger(p.slot)&&p.slot>=0&&p.slot<24&&(!p.alive||g.own[p.home]===p.id)))return null
     if(g.map.ids.some(i=>!(g.arm[i]>=1&&g.arm[i]<=HARD&&Number.isInteger(g.arm[i]))||g.own[i]!==-1&&!g.players[g.own[i]]?.alive))return null
     if(g.marches.some(m=>!m||!Number.isInteger(m.n)||m.n<1||m.n>=HARD||!Number.isFinite(m.k)||!g.players[m.p]?.alive||!g.map.set.has(m.at)||!Array.isArray(m.path)||!m.path.length||m.path.some(i=>!g.map.set.has(i))))return null
+    if(g.blitz){
+      const b=g.blitz
+      if(!g.me||g.duel||g.limit!==120||!Number.isInteger(b.seed)||!Array.isArray(b.splits)||!Array.isArray(b.choices)||b.choices.length>3||!b.choices.every(n=>[0,1,2].includes(n)))return null
+      g.rng=dailyRandom(b)
+    }
     if(g.royale)g.map.goal=g.map.ids.length
     if(g.relic!=null){
       if(!g.map.set.has(g.relic)||!Number.isFinite(g.shift))return null
