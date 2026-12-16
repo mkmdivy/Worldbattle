@@ -1,0 +1,31 @@
+@font-face{font-family:Jua;src:url(art/Jua.woff)}
+*{box-sizing:border-box}body{margin:0;background:#112940;color:#fff7db;font:18px Jua,sans-serif;overflow:hidden;height:100dvh;display:flex;flex-direction:column}
+header,footer,#info,button,a{display:flex;align-items:center;gap:10px}
+header{height:74px;padding:8px 2vw;border-bottom:3px solid #08233b;z-index:1;box-shadow:0 4px 15px #07264270}
+header img{width:114px;max-height:62px;object-fit:contain;margin-right:1vw}
+button,a{font:inherit;color:inherit;cursor:pointer;background:linear-gradient(#38618a,#26476b);border:2px solid #5481ab;border-radius:13px;padding:9px 13px;justify-content:center;box-shadow:0 4px #081e35;text-decoration:none}
+button:hover,a:hover{filter:brightness(1.16)}button:active{transform:translateY(2px)}button:disabled{opacity:.59;cursor:default}
+strong,b{color:#ffe06a;font-weight:400}#gold{margin-left:auto;font-size:23px}#gold small{display:inline;margin-left:8px}
+main{flex:1;min-height:0;display:flex}section{flex:1;min-height:0;position:relative;background:#2087af url(art/sea.webp) center/510px}
+canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab}
+#note,#wave{position:absolute;top:15px;left:50%;transform:translateX(-50%);background:#102c49ed;border:2px solid #83d9ec;border-radius:20px;padding:9px 18px;text-align:center;width:max-content;max-width:95%;pointer-events:none}
+#wave{top:auto;bottom:15px;background:#a73643;pointer-events:auto}
+nav{position:absolute;bottom:16px;left:12px;display:grid;gap:7px}nav button{width:43px;height:40px;padding:0;font-size:21px}#fit{font-size:15px}
+aside{background:linear-gradient(155deg,#234b71,#102238);width:clamp(298px,26vw,385px);padding:20px;overflow:auto;box-shadow:-5px 0 16px #0e294455;z-index:1}
+#info{min-height:105px}#info img{width:82px}h2,h3,p{font-weight:400;margin:6px 0}small,footer,p{color:#bcdbed;display:block;font-size:16px;line-height:1.35}
+#actions,dialog div{display:grid;gap:12px}#actions{margin:14px 0}#actions button{min-height:62px;text-align:left;justify-content:space-between;font-size:20px}#actions b{white-space:nowrap}#actions small{font-size:15px}
+#actions .buy,.buy{background:linear-gradient(#ffeb82,#ffb532);border-color:#fff1b1;color:#58300b;box-shadow:0 4px #a85813}.buy small,.buy b{color:#76440e}
+footer{justify-content:space-between;border-top:1px solid #6793ad66;padding-top:13px}dialog{border:3px solid #74bce0;background:#143452;color:white;border-radius:22px;width:min(410px,94vw);padding:22px}dialog::backdrop{background:#031c35aa}#close{margin:18px auto 0}select{font:inherit;padding:9px;border-radius:10px}
+@media(max-width:760px) and (orientation:portrait){
+main{flex-direction:column}aside{width:100%;padding:9px 12px 12px;max-height:46dvh}#info{min-height:52px}#info img{width:54px}h2{font-size:21px;margin:2px 0}#actions{grid-template-columns:repeat(3,1fr);gap:7px;margin:7px 0 10px}#actions button{display:block;text-align:center;font-size:17px;padding:6px 2px;min-height:48px}#actions small,small,footer{font-size:14px}#actions button:only-child,#actions button:nth-child(4),#actions button:nth-child(5){grid-column:1/-1}#actions button:nth-child(n+4){min-height:34px}footer{padding-top:5px}#help{padding:4px 10px}nav{gap:4px;bottom:8px;left:6px}nav button{width:34px;height:33px}#note{top:7px;font-size:15px;padding:7px 12px}}
+@media(max-width:760px),(max-height:540px){header{height:52px;font-size:15px;gap:5px}header img,#gold small{display:none}header button{padding:6px 8px}#gold{font-size:17px}}
+[hidden]{display:none!important}footer{display:flex}#tip{flex:1}
+#status{display:flex;align-items:center;justify-content:center;gap:2vw;padding:9px 2vw;background:#153e5e;color:#b1ffe2}
+#status.under{background:#713547;color:#fff4bb}#status.danger{background:#a32637;color:white}
+#hearts{color:#ffb5ad}#progress{width:24vw;background:#071e36;border-radius:20px;overflow:hidden;height:10px}#progress i{display:block;height:100%;background:#57edb7}
+#tech{width:100%;font-size:16px;background:#244367;color:#a6e4ff}
+#tech.ready{background:#166a60;color:#fcff9f;border-color:#76edc5}
+#road{font-size:16px;color:#b6cfe1;gap:6px}#road .done{color:#7bffce}#road .next{color:#ffdd65}
+dialog{max-height:88dvh}#close{position:sticky;bottom:0}
+#info img{width:56px}#info h2{font-size:22px}
+@media(max-width:760px){#status{font-size:14px;justify-content:space-around}#progress{width:11vw}#tech{padding:5px;font-size:15px;margin-bottom:5px}#info h2{font-size:18px}#info img{width:42px}#wave{bottom:8px;font-size:15px}#actions button{font-size:16px}}

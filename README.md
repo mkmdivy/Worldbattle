@@ -1,5 +1,13 @@
 # World Battle
 
+[공식 플레이 · GitHub Pages](https://mkmdivy.github.io/Worldbattle/) · [기존 전투와 친구 대전](https://mkmdivy.github.io/Worldbattle/classic.html)
+
+기본 게임은 타워 디펜스 v3입니다. 무료 타워를 세우고 첫 점령 후 강화와 확장 중 하나를 선택하세요. 세 지역부터 본진으로 적이 진격합니다. 영토 75%를 확보하고 최종 웨이브를 버티면 승리합니다. 연구 12단계와 황금 궁전 반복 강화를 활용하세요.
+
+공식 배포는 이 저장소의 main 브랜치 루트에서 진행합니다. 타워 모드 테스트는 `node --test test/tower.test.mjs`로 실행합니다.
+
+## 기존 전투
+
 ![World Battle](art/cover.webp)
 
 세계지도 위에서 출신국을 뽑고, 병력을 모아 도시와 수도를 점령하는 실시간 게임입니다. 한국어와 영어를 지원합니다.
