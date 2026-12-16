@@ -1,12 +1,27 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>World Battle · 타워 디펜스 v3</title><link rel="icon" href="art/helm.png">
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>World Battle · Frontiers</title>
+<meta name="theme-color" content="#122d35"><link rel="icon" href="art/helm.png">
 <script>if(/^#(daily|join=|parade)/.test(location.hash))location.replace('classic.html'+location.search+location.hash)</script>
-<link rel="stylesheet" href="tower.css?v=td3"></head>
-<body><header><img src="art/title.webp" alt="World Battle"><button id="menu">아시아 ▾</button><span id="score"></span><strong id="gold"></strong><button id="speed">1×</button><button aria-label="일시정지 또는 재개" id="pause">Ⅱ</button></header>
-<div id="status"><span id="hearts"></span><span id="state"></span><span id="progress"><i></i></span><span id="waveNo"></span></div>
-<main><section><canvas></canvas><div id="note">지도를 펼치는 중…</div>
-<nav><button id="plus">＋</button><button id="minus">−</button><button id="home">◎</button><button id="fit">전체</button></nav>
-<button id="wave" hidden></button></section>
-<aside><button id="tech"></button><div id="info"></div><div id="actions"></div><footer><span id="tip"></span><button id="help">?</button></footer></aside></main>
-<dialog><div id="content"></div><button id="close">돌아가기</button></dialog>
-<script type="module" src="tower.mjs?v=td3"></script></body></html>
+<link rel="stylesheet" href="atlas.css?v=4">
+</head><body>
+<header>
+<div class="brand"><svg viewBox="0 0 42 46" width="38" fill="#ffc763"><path d="M4 3h4v40H4zM10 5h30l-9 10 9 10H10z"/><path d="m19 8 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#17303a"/></svg>World Battle</div>
+<button id="menu">Asia ▾</button><b id="score"></b>
+<span id="timer"></span><div id="gold"></div><button id="speed">1×</button><button id="pause">Ⅱ</button>
+<button id="lang">한국어</button><button id="help">?</button>
+</header>
+<main><section><canvas></canvas>
+<div id="ladder"></div>
+<nav><button id="plus">+</button><button id="minus">−</button><button id="home">◎</button><button id="fit">↔</button></nav>
+<div id="notice" role="status">Opening the atlas…</div>
+</section>
+<aside>
+<div id="tabs"><button id="local"></button><button id="study"></button><button id="history"></button></div>
+<article><div id="info"></div><div id="actions"></div><div id="foot"></div></article>
+<div id="bottom"><button id="auto"></button><button id="focus"></button></div>
+</aside></main>
+<dialog><button id="close" aria-label="Close">×</button><div id="content"></div></dialog>
+<script type="module" src="atlas.mjs?v=4"></script>
+</body></html>

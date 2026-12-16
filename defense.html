@@ -1,0 +1,12 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>World Battle · 타워 디펜스 v3</title><link rel="icon" href="art/helm.png">
+<script>if(/^#(daily|join=|parade)/.test(location.hash))location.replace('classic.html'+location.search+location.hash)</script>
+<link rel="stylesheet" href="tower.css?v=td3"></head>
+<body><header><img src="art/title.webp" alt="World Battle"><button id="menu">아시아 ▾</button><span id="score"></span><strong id="gold"></strong><button id="speed">1×</button><button aria-label="일시정지 또는 재개" id="pause">Ⅱ</button></header>
+<div id="status"><span id="hearts"></span><span id="state"></span><span id="progress"><i></i></span><span id="waveNo"></span></div>
+<main><section><canvas></canvas><div id="note">지도를 펼치는 중…</div>
+<nav><button id="plus">＋</button><button id="minus">−</button><button id="home">◎</button><button id="fit">전체</button></nav>
+<button id="wave" hidden></button></section>
+<aside><button id="tech"></button><div id="info"></div><div id="actions"></div><footer><span id="tip"></span><button id="help">?</button></footer></aside></main>
+<dialog><div id="content"></div><button id="close">돌아가기</button></dialog>
+<script type="module" src="tower.mjs?v=td3"></script></body></html>
