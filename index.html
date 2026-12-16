@@ -10,7 +10,7 @@
   <link rel="preload" href="art/title.webp" as="image">
   <link rel="preload" href="art/cover.webp" media="(min-aspect-ratio: 1/1)" as="image">
   <link rel="preload" href="art/cover-mobile.webp" media="(max-aspect-ratio: 1/1)" as="image">
-  <link rel="stylesheet" href="game.css?v=atlas3">
+  <link rel="stylesheet" href="game.css?v=royal1">
 </head>
 <body>
   <main id="stage">
@@ -52,7 +52,7 @@
       <div id="scoreboard" class="bar"></div>
       <div id="timer" class="bar"><span id="clock"></span><div id="race"><div></div></div><b id="goal"></b></div>
       <div id="quick"><button id="speed" class="round">1×</button><button id="menuB" class="round" data-icon="pause" aria-label="일시정지"></button></div>
-      <div id="zoom" class="bar"><button id="zHome" data-icon="home"></button><button id="zFit" data-icon="fit"></button><button id="zIn" data-icon="plus"></button><button id="zOut" data-icon="minus"></button></div>
+      <div id="zoom" class="bar"><button id="zHome" data-icon="home"></button><button id="tactical" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg></button><button id="zFit" data-icon="fit"></button><button id="zIn" data-icon="plus"></button><button id="zOut" data-icon="minus"></button></div>
       <button id="mission" hidden></button>
       <div id="relicDock"><button id="treasure" hidden></button><button id="expedition" hidden></button></div>
       <div id="routeBar" hidden><button id="routeFocus"></button><button id="routeCancel" data-icon="close"></button></div>
@@ -79,6 +79,6 @@
     <dialog id="modal"><div class="panel-top"><span id="modalIcon"></span><h2 id="modalTitle"></h2><button class="round close" data-icon="close" id="close" aria-label="닫기"></button></div><div id="content"></div><div id="foot"></div></dialog>
     <div id="notice" role="status" aria-live="polite"></div>
   </main>
-  <script type="module" src="game.mjs?v=atlas3"></script>
+  <script type="module" src="game.mjs?v=royal1"></script>
 </body>
 </html>

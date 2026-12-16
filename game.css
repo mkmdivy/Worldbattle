@@ -419,3 +419,46 @@ dialog.wide{width:min(720px,calc(100vw - 28px))}
  #expedition .atlas-icon{width:22px}
 }
 @media(max-height:490px){#relicDock{top:calc(var(--safe-t) + 58px)}}
+.guards{--url:url(art/guards.webp)}
+.palaces{--url:url(art/palaces.webp)}
+.coat .guards{width:93%;margin:0 auto;translate:0 2%}
+/* Compact campaign HUD */
+#match :is(#scoreboard,#controls,#player,#zoom,#timer,#routeBar,#mission,#stronghold){background:linear-gradient(145deg,#193a59fa,#0a2039f5);border:1.5px solid #6f9cbbad;box-shadow:0 3px 8px #04142742,inset 0 1px #ffffff18;border-radius:16px}
+#match #stronghold{border-color:#ffdc72}
+#match #stronghold.danger{background:#a02435;border-color:#ffc1a8}
+#match #stronghold.protected{background:#106a82;border-color:#93ffff}
+#match #routeBar{border-color:#64e4cf}
+#match #tactical[aria-pressed="true"]{background:#ffdf75;color:#143453}
+#match #controls{padding:6px}
+#match .order{border:1px solid #7fa8c455;box-shadow:inset 0 1px #ffffff25,0 2px #081e35;border-radius:12px}
+#match .order:not(.highlight,.active){background:linear-gradient(160deg,#315782,#214163)}
+#match .order.active{background:linear-gradient(150deg,#1d9877,#096357)}
+#match #zoom button{touch-action:manipulation}
+#match #zoom svg{pointer-events:none}
+#match #mission{padding:6px 9px}
+#match #mission b,#match #stronghold b{letter-spacing:.01em}
+#match #stronghold small{font-variant-numeric:tabular-nums}
+#match .faction.mine{background:#0b233b;box-shadow:inset 0 0 0 1px #ffdb7599}
+#match #stronghold,#match #mission,#match #routeBar{min-height:46px}
+#match #stronghold svg{height:25px}
+@media(min-width:931px){#match #zoom button{width:43px;height:44px}#match #combo{top:calc(var(--safe-t) + 145px)}}
+@media(max-width:760px) and (min-height:491px){
+ #match #zoom{bottom:calc(var(--safe-b) + 94px);padding:3px}
+ #match #zoom button{width:39px;height:38px}
+ #match #mission,#match #stronghold{max-width:45vw}
+ #match #mission b{font-size:14px;max-width:30vw}
+ #match #stronghold b{max-width:30vw}
+ #match #mission .atlas-icon{width:24px}
+ #match #mission small .atlas-icon{width:16px}
+ #match #up .atlas-icon{width:24px}
+ #match #orders{gap:4px}
+ #match #orders button{min-width:0;flex:1;padding-inline:2px;word-break:keep-all}
+ #match #orders button>div{font-size:15px}
+}
+@media(max-height:490px){
+ #match #zoom{padding:1px;bottom:var(--safe-b)}
+ #match #zoom button{height:clamp(29px,9vh,38px);width:35px}
+ #match #up .atlas-icon{width:22px}
+ #match #mission{display:none}
+}
+@media(pointer:coarse){button:hover:not(:disabled){translate:0;filter:none}button:active:not(:disabled){scale:.95;filter:brightness(1.15)}}

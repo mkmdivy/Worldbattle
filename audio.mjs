@@ -1,5 +1,5 @@
 // Recorded CC0 sounds from Kenney. See CREDITS.md for performers and licensing.
-import {cues} from './cues.mjs?v=atlas3'
+import {cues} from './cues.mjs?v=royal1'
 let ctx,read,fx,voice,clip,loading,current,duckUntil=0
 const recent=new Map(),index=new Map()
 let bytes

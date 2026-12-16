@@ -1,8 +1,8 @@
-import {expedition,direct,clearOrder,powers,spend,priceOf,contract,supplyTargets} from './campaign.mjs?v=atlas3'
-import {initSound,playFx,duckVoice,preloadAudio,mix,stopVoice,voiceCue} from './audio.mjs?v=atlas3'
-import {partyRoom,linkRoom,command,duelFrame,receiveFrame} from './duel.mjs?v=atlas3'
-import {chainWindow,RUSH,MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs?v=atlas3'
-import {BattleMap,preload,TEAM} from './map.mjs?v=atlas3'
+import {expedition,direct,clearOrder,powers,spend,priceOf,contract,supplyTargets} from './campaign.mjs?v=royal1'
+import {initSound,playFx,duckVoice,preloadAudio,mix,stopVoice,voiceCue} from './audio.mjs?v=royal1'
+import {partyRoom,linkRoom,command,duelFrame,receiveFrame} from './duel.mjs?v=royal1'
+import {chainWindow,RUSH,MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs?v=royal1'
+import {BattleMap,preload,TEAM,uniform} from './map.mjs?v=royal1'
 
 const $=id=>document.getElementById(id)
 const shapes={
@@ -19,7 +19,7 @@ const icon=k=>'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" strok
 const art=(sheet,i)=>'<span aria-hidden="true" class="art '+sheet+'" style="--x:'+i%4+';--y:'+Math.floor(i/4)+'"></span>'
 const badge=i=>'<span aria-hidden="true" class="atlas-icon" style="--col:'+i%3+';--row:'+Math.floor(i/3)+'"></span>'
 const ico=i=>art('icons',i)
-const heroArt=i=>art(realms[i][3],realms[i][4])
+const heroArt=i=>art(...uniform(i))
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 const read=(k,f=null)=>{try{return JSON.parse(localStorage.getItem('wb_atlas_'+k))??f}catch{return f}}
@@ -72,7 +72,7 @@ function duelMenu(invite=''){
 }
 function connectRoom(code,host){
   disconnect()
-  const url=location.origin+location.pathname+'?v=atlas3#join='+code
+  const url=location.origin+location.pathname+'?v=royal1#join='+code
   modal('wait',tx('친구 대전','Online duel'),ico(0),'<div class="duelPair">'+heroArt(0)+'<strong>VS</strong>'+heroArt(1)+'</div><p id="linkState" class="sub">'+tx('연결 중…','Connecting…')+'</p>'+
     (host?'<div id="invite" hidden><strong>'+code+'</strong><input readonly id="url" aria-label="Invite URL"><div class="joinRow"><button class="btn-blue" id="copyLink">'+tx('링크 복사','Copy link')+'</button><button class="gold" id="shareLink">'+tx('초대하기','Share')+'</button></div></div>':'')+
     '<p class="instruction">'+tx('연결이 끝날 때까지 이 창을 열어 두세요.','Keep this window open until the connection is ready.')+'</p>')
@@ -279,9 +279,9 @@ function syncLobby(){
   $('tCont').hidden=!resume
   if(resume)$('tCont').innerHTML=icon('play')+tx('이어하기','Resume')+' · '+MODES[resume.region][pref.lang]+' '+fmt(resume.remaining)
   $('motes').hidden=!pref.motion
-  const labels={overview:tx('미니맵 · 눌러서 이동','Mini-map · Tap to navigate'),board:tx('세계 전장','Battlefield'),tRules:tx('게임 방법','How to play'),tSound:pref.sound?tx('소리 끄기','Mute'):tx('소리 켜기','Unmute'),tSettings:tx('설정','Settings'),close:tx('닫기','Close'),menuB:tx('일시정지','Pause'),zHome:tx('내 수도','My capital'),zIn:tx('확대','Zoom in'),zOut:tx('축소','Zoom out'),zFit:tx('전장 전체 보기','Fit map'),speed:tx('속도 변경','Change speed'),arena:tx('전장과 난이도 설정','Choose map and difficulty')}
+  const labels={tactical:tx('전술 보기 전환','Toggle tactical map'),overview:tx('미니맵 · 눌러서 이동','Mini-map · Tap to navigate'),board:tx('세계 전장','Battlefield'),tRules:tx('게임 방법','How to play'),tSound:pref.sound?tx('소리 끄기','Mute'):tx('소리 켜기','Unmute'),tSettings:tx('설정','Settings'),close:tx('닫기','Close'),menuB:tx('일시정지','Pause'),zHome:tx('내 수도','My capital'),zIn:tx('확대','Zoom in'),zOut:tx('축소','Zoom out'),zFit:tx('전장 전체 보기','Fit map'),speed:tx('속도 변경','Change speed'),arena:tx('전장과 난이도 설정','Choose map and difficulty')}
   for(const [k,v] of Object.entries(labels))label(k,v)
-  if(map){map.lang=pref.lang;map.motion=pref.motion;map.labels=pref.labels}
+  if(map){map.lang=pref.lang;map.tactical=!!pref.tactical;$('tactical').setAttribute('aria-pressed',String(map.tactical));map.motion=pref.motion;map.labels=pref.labels}
 }
 function modal(id,title,im,body,foot='',wide=false){
   popup=id
@@ -342,7 +342,7 @@ function rules(pausing=false){
   const rows=[
     [ico(9),tx('어디에서 시작할까요?','A new origin every time'),tx('전장에 속한 육지의 면적에 비례해 출신국이 정해집니다. 세계전에는 다섯 슈퍼 국가를 뽑는 0.5% 특별 추첨도 있습니다. 깃발이 꽂힌 성이 수도입니다.','Your nation is drawn by land area in the region. World battles include a 0.5% rare draw for five special origins. The flag marks your capital.')],
     [ico(14),tx('왕관과 추천 공격','Crown and attack'),tx('금색 왕관이 내 수도입니다. 왕관 버튼으로 복귀하고 적이 접근할 때 누르면 2초간 방어력이 80% 오릅니다. 재사용은 14초 후입니다. 초록색 추천 공격은 왼쪽 내 병력과 오른쪽 수비 병력을 확인한 뒤 한 번 눌러 출정하세요. 단축키는 공격 Q, 방어 D입니다.','Tap the crown to return home. When enemies approach, tap it for +80% defense for 2s, with a 14s cooldown. The green button shows your attackers on the left and defenders on the right. Tap to march. Q attacks and D defends.')],
-    [badge(3),tx('목적지만 누르세요','Tap a destination'),tx('아군 도시는 집결, 다른 도시는 진격입니다. 먼 곳도 여러 칸을 따라 이동하며 불리하면 지원을 기다립니다. 같은 목표를 다시 누르거나 ×로 해제합니다. 한 부대는 직접 드래그하세요.','Tap friendly land to rally. Tap other land to advance via intermediate towns, waiting for support when outmatched. Tap again or use × to cancel. Drag to move one stack.')],
+    [badge(3),tx('목적지만 누르세요','Tap a destination'),tx('아군 도시는 집결, 다른 도시는 진격입니다. 먼 곳도 여러 칸을 따라 이동하며 불리하면 지원을 기다립니다. 같은 목표를 다시 누르거나 ×로 해제합니다. 화면을 밀어 지도를 옮기세요. 한 부대는 아군 땅을 길게 누른 뒤 끌어 이동하세요.','Tap friendly land to rally. Tap other land to advance via intermediate towns, waiting for support when outmatched. Tap again or use × to cancel. Swipe to pan. Hold a friendly tile then drag to move one squad.')],
     [badge(5),tx('보물 쟁탈전','Relic rush'),tx('싱글 전장에서 보물은 45초마다 이동합니다. 이 모드에서 수도 방어력은 60% 더 높습니다. 35골드로 원정대 20명을 보물 도시로 보낼 수 있습니다. 누적 90초 보유하면 승리합니다. 6분이 지나면 살아 있는 진영 중 보유 시간이 가장 긴 쪽이 이깁니다.','In solo Relic rush the relic moves every 45s. Capitals gain 60% defense. Spend 35 gold to send 20 recruits directly to the relic. Hold for 90s total or lead the survivors at 6 minutes.')],
     [badge(4),tx('전술 상점','Tactics'),tx('임무 보상은 자동 지급됩니다. 전술은 대기시간 후 다시 쓸 수 있고 명성에는 계속 투자할 수 있습니다.','Mission rewards are automatic. Reuse tactics after cooldowns and reinvest in renown.')],
     [ico(0),tx('연속 점령과 돌파','Combo rush'),tx('직접 출정해 4.2초 안에 다른 칸을 점령하면 콤보가 이어집니다. 3·5·8콤보부터 제한 시간이 3.25초, 2.45초, 1.65초로 줄어듭니다. 2콤보부터 새 영토에 최대 3명이 합류합니다. 3·5·8콤보에서 골드 6·12·20개를 얻고 6초간 직접 출정하는 부대가 50% 빨라집니다. 자동 출정과 같은 칸 재점령은 콤보에 포함되지 않습니다.','Capture different tiles manually within 4.2 seconds to chain. At 3, 5 and 8 the window shrinks to 3.25, 2.45 and 1.65 seconds. Earn up to 3 extra troops per capture. At 3, 5 and 8, collect 6, 12 and 20 gold and launch 50% faster for 6 seconds. Auto moves and repeated tiles do not count.')],
@@ -516,7 +516,7 @@ function newRound({duel=null,saved=null,spawn=null,bonus=null,watch=pref.watch}=
     $('welcome').innerHTML=heroArt(p.hero)+'<div><b>'+(c.rare?'★ ':'')+esc(c.name[pref.lang])+' · '+esc(W.cells[p.home].name[pref.lang])+'</b><small>'+esc(line)+' &nbsp; '+tx('내 수도','My capital')+'</small></div>'
     $('welcome').hidden=!!saved;welcomeEnd=performance.now()+3900
     if(!saved){voiceAt=-1e9;speak(c.code,false,G.royale?'royale':'intro')}
-    if(!saved)hint(G.relic!=null?tx('원정대를 보내 보물 도시를 총 90초 지키세요','Send an expedition and hold the relic for 90s total'):tx('목적지만 누르세요 · 아군은 집결, 적은 진격','Tap a destination · Rally at home or advance abroad'),4800)
+    if(!saved)hint(G.relic!=null?tx('원정대를 보내 보물 도시를 총 90초 지키세요','Send an expedition and hold the relic for 90s total'):tx('한 번 눌러 진격 · 길게 눌러 부대 이동','Tap to advance · Hold and drag a squad'),4800)
   }
   readyAt=performance.now()+(saved?0:1700);lastTime=performance.now();hud(true);save()
 }
@@ -645,10 +645,14 @@ function order(i,src=-1){
   const me=G.human,p=G.me
   if(!G.map.set.has(i)){G.selected=-1;hud(true);return}
   if(!p?.alive){G.selected=i;message(W.cells[i].name[pref.lang]+' · '+specText(W.cells[i].spec)+' · '+G.arm[i]);return}
-  if(src>=0&&src!==i&&G.own[src]===me&&G.reach(src,me).has(i)&&!G.protectedFrom(i,me)){
+  if(src>=0){
+    if(src===i||G.own[src]!==me||!G.reach(src,me).has(i)||G.protectedFrom(i,me)){
+      message(tx('한 부대가 갈 수 없는 곳입니다. 목적지를 눌러 전체 진격하세요.','Tap the destination to advance in stages.'),1600);return
+    }
     if(remote('go',i,src))return
     const n=G.launch(i,me,src)
     if(n){clearOrder(p);sent(i,n);return}
+    message(tx('이동 가능한 병력이 없습니다','No troops available'));return
   }
   if(p.objective===i){cancelObjective();return}
   if(remote('direct',i))return
@@ -656,6 +660,7 @@ function order(i,src=-1){
   else message(tx('다른 목표를 선택하세요','Choose another destination'))
 }
 function orderFeedback(i){
+  map.signal(i)
   $('welcome').hidden=true;hint('',0)
   const friendly=G.own[i]===G.human
   effect('send',i)
@@ -670,6 +675,7 @@ function cancelObjective(){
   hud(true);save()
 }
 function sent(i,n){
+  map.signal(i)
   if(G.own[i]!==G.human)speak(G.me.code,false,'attack')
   if(G.own[i]!==G.human&&!G.me.took)hint(tx('먼 도시도 한 번 눌러 진격하세요','Tap a distant town to advance'),1900)
   G.selected=-1;effect('send',i);message(W.cells[i].name[pref.lang]+tx('에 '+n+'명 출정',' · '+n+' marching'),1250);hud(true);save()
@@ -768,7 +774,7 @@ function hud(force=false){
   const button=(key,sprite,title,detail,cls='')=>{
     set(key,sprite+'<div>'+title+'<small>'+detail+'</small></div>');$(key).className='order '+cls
   }
-  button('train',art('units',(p.slot%4)*4),tx('모병','Recruit'),tx('18 골드','18 gold'),p.coins>=18?'':'disabled')
+  button('train',heroArt(p.hero),tx('모병','Recruit'),tx('18 골드','18 gold'),p.coins>=18?'':'disabled')
   button('up',badge(5),tx('전술 상점','Tactics'),Math.floor(p.coins)+tx(' 골드',' gold'),'upgrade-action')
   $('up').classList.toggle('available',p.level.some((_,k)=>cost(p,k)<=p.coins)||powers.some(v=>canBuy(p,v)))
   button('autoB',ico(0),tx('자동','Auto'),G.auto?'ON':'OFF',G.auto?'active':'')
@@ -823,6 +829,10 @@ function setup(){
   })
   bind('mission',upgrades)
   label('routeCancel',tx('지시 해제','Cancel order'))
+  bind('tactical',()=>{
+    pref.tactical=!pref.tactical;savePref();syncLobby()
+    message(pref.tactical?tx('전술 보기 · 병력과 국경','Tactical · Troops and borders'):tx('일반 보기 · 도시와 병사','World · Towns and squads'),1000)
+  })
   bind('menuB',()=>showSettings(true));bind('zHome',()=>map.home());bind('zFit',()=>map.fit())
   bind('zIn',()=>map.zoom(1.35));bind('zOut',()=>map.zoom(1/1.35))
   bind('speed',()=>{pref.speed=pref.speed===1?2:pref.speed===2?4:1;hud();savePref()})
@@ -838,7 +848,7 @@ function setup(){
     if(phase!=='battle')return
     const key=e.key.toLowerCase()
     if(key==='escape'){if(G.me?.objective!=null){cancelObjective();return}if(G.selected>=0){G.selected=-1;hud()}else showSettings(true);return}
-    if(key==='f')map.home();if(key==='0')map.fit();if(key==='+'||key==='=')map.zoom(1.25);if(key==='-')map.zoom(.8)
+    if(key==='t')$('tactical').click();if(key==='f')map.home();if(key==='0')map.fit();if(key==='+'||key==='=')map.zoom(1.25);if(key==='-')map.zoom(.8)
     if(!G.me?.alive)return
     if(key==='d')defend()
     if(key===' '&&e.target===map.canvas)return
