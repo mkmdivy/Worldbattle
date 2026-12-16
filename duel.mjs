@@ -1,4 +1,4 @@
-import {spend,direct,clearOrder} from './campaign.mjs?v=sprint1'
+import {spend,direct,clearOrder} from './campaign.mjs?v=city1'
 // The host owns the clock and both armies. Guests send intentions, never game state.
 export function command(g,id,msg){
   const p=g.players[id]
@@ -26,7 +26,7 @@ export function command(g,id,msg){
 }
 export function duelFrame(g,events){
   const {players,t,own,arm,marches,frenzy,winner,over,region}=g
-  return {type:'frame',players,t,own,arm,marches,frenzy,winner,over,region,events}
+  return {type:'frame',acc:g.acc.map(n=>Math.round(n*1000)/1000),players,t,own,arm,marches,frenzy,winner,over,region,events}
 }
 export function receiveFrame(g,f,seat=1){
   const valid=id=>Number.isInteger(id)&&id>=0&&id<g.players.length
@@ -37,6 +37,7 @@ export function receiveFrame(g,f,seat=1){
     !Array.isArray(f.marches)||!f.marches.every(m=>valid(m.p)&&g.map.set.has(m.at)&&m.path?.length&&m.path.every(i=>g.map.set.has(i))&&Number.isInteger(m.n)&&Number.isFinite(m.k))||
     (f.over&&!valid(f.winner)))return false
   for(const k of ['players','t','own','arm','marches','frenzy','winner','over'])g[k]=f[k]
+  if(Array.isArray(f.acc)&&f.acc.length===g.acc.length&&f.acc.every(n=>Number.isFinite(n)&&n>=0&&n<=1))g.acc=f.acc.slice()
   g.human=seat;g.duel=true;g.queue=false;g.auto=g.me.assist;g.half=g.me.split
   g.combo=g.me.chain||0;g.lastCapture=g.me.last??-10
   if(g.own[g.selected]!==seat)g.selected=-1

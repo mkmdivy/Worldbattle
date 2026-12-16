@@ -718,3 +718,47 @@ test('Standing compares the right rival and metric after a lead change',()=>{
   g.relic=10;p.points=5;g.players[1].points=9
   assert.equal(standing(g).gap,-4)
 })
+
+test('First eight seconds show production in every starting town before assisted moves',()=>{
+  const g=match({slots:[0,1]}),p=g.me
+  const homes=g.map.ids.filter(i=>g.own[i]===p.id),start=g.arm.slice(),births=[]
+  g.emit=e=>{if(e.type==='birth')births.push(e.i)}
+  for(let n=0;n<99;n++)g.step(.08)
+  assert.ok(!g.marches.some(m=>m.p===p.id))
+  for(const i of homes){
+    assert.ok(g.arm[i]>start[i]&&births.includes(i))
+    near(g.arm[i]-start[i]+g.acc[i],g.rate(i)*g.t)
+  }
+  g.step(.08)
+  g.step(.08)
+  const waves=g.marches.filter(m=>m.p===0)
+  assert.equal(waves.length,1)
+  assert.equal(g.own[waves[0].path[0]],-1)
+  assert.ok(g.arm[p.home]>=10)
+})
+test('Auto expansion never initiates a war or empties the reserve',()=>{
+  const g=match({slots:[0,1]})
+  for(const i of g.map.ids)if(g.own[i]<0)g.own[i]=1
+  g.t=100;g.act(0)
+  assert.equal(g.marches.length,0)
+})
+test('Paused and resumed recruitment uses the real production cap',()=>{
+  const g=match(),p=g.me,i=p.home
+  g.arm[i]=45;g.acc[i]=.6;g.step(.08)
+  assert.equal(g.production(i),0);assert.equal(g.acc[i],0)
+  g.arm[i]=44;g.step(.08)
+  near(g.acc[i],.08*g.rate(i))
+  const restored=Match.restore(w,snapshot(g))
+  near(restored.acc[i],g.acc[i])
+})
+test('Guest receives fractional production progress from host without changing the host clock',()=>{
+  const host=match({duel:true,slots:[0,1]}),guest=match({duel:true,slots:[0,1]})
+  host.step(.08)
+  const frame=structuredClone(duelFrame(host,[]))
+  assert.ok(receiveFrame(guest,frame,1))
+  assert.ok(Math.abs(host.acc[guest.me.home]-guest.acc[guest.me.home])<=.00051)
+  assert.notEqual(guest.acc[guest.me.home],0)
+  const before=guest.acc.slice()
+  frame.acc=[-2];receiveFrame(guest,frame,1)
+  assert.deepEqual(guest.acc,before)
+})

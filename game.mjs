@@ -1,12 +1,12 @@
-import {standing,objective,preview,supplyPlan,suggest} from './pulse.mjs?v=forge1'
+import {standing,objective,preview,supplyPlan,suggest} from './pulse.mjs?v=city1'
 import {soldier,standard,mastery} from './parade.mjs?v=parade1'
 import {dayKey,dailyMatch,decision,choose,score,picks,medals,medal,record} from './blitz.mjs?v=sprint1'
 let pace=null,priorPlace=0,placeUntil=0,placeDelta=0
-import {expedition,direct,clearOrder,powers,spend,priceOf,contract,supplyTargets} from './campaign.mjs?v=sprint1'
+import {expedition,direct,clearOrder,powers,spend,priceOf,contract,supplyTargets} from './campaign.mjs?v=city1'
 import {initSound,playFx,duckVoice,preloadAudio,mix,stopVoice,voiceCue} from './audio.mjs?v=sprint1'
-import {partyRoom,linkRoom,command,duelFrame,receiveFrame} from './duel.mjs?v=sprint1'
-import {eta,chainWindow,RUSH,MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs?v=sprint1'
-import {BattleMap,preload,TEAM,uniform} from './map.mjs?v=parade1'
+import {partyRoom,linkRoom,command,duelFrame,receiveFrame} from './duel.mjs?v=city1'
+import {eta,chainWindow,RUSH,MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs?v=city1'
+import {BattleMap,preload,TEAM,uniform} from './map.mjs?v=city1'
 
 const $=id=>document.getElementById(id)
 const shapes={
@@ -78,7 +78,7 @@ function duelMenu(invite=''){
 }
 function connectRoom(code,host){
   disconnect()
-  const url=location.origin+location.pathname+'?v=forge1#join='+code
+  const url=location.origin+location.pathname+'?v=city1#join='+code
   modal('wait',tx('친구 대전','Online duel'),ico(0),'<div class="duelPair">'+heroArt(0)+'<strong>VS</strong>'+heroArt(1)+'</div><p id="linkState" class="sub">'+tx('연결 중…','Connecting…')+'</p>'+
     (host?'<div id="invite" hidden><strong>'+code+'</strong><input readonly id="url" aria-label="Invite URL"><div class="joinRow"><button class="btn-blue" id="copyLink">'+tx('링크 복사','Copy link')+'</button><button class="gold" id="shareLink">'+tx('초대하기','Share')+'</button></div></div>':'')+
     '<p class="instruction">'+tx('연결이 끝날 때까지 이 창을 열어 두세요.','Keep this window open until the connection is ready.')+'</p>')
@@ -224,7 +224,7 @@ function dailyResult(){
   store('dailySave',null)
   const tier=medal(points),title=medalNames()[tier],delta=points-(old?.best||0)
   const banner=old&&delta>0?tx('최고 기록 경신!','New personal best!'):tx('속공전 결과','Blitz results')
-  const share='World Battle · '+day+' · '+title+' · '+points+tx('점',' pts')+' · ×'+(p.best||0)+'\n'+location.origin+location.pathname+'?v=forge1#daily'
+  const share='World Battle · '+day+' · '+title+' · '+points+tx('점',' pts')+' · ×'+(p.best||0)+'\n'+location.origin+location.pathname+'?v=city1#daily'
   modal('result',banner,badge(4),'<div class="endScore tier'+tier+'"><b>'+title+'</b><strong>'+points+'</strong><small>'+tx('최고점 ','Best ')+best.best+' · '+(tier===3?tx('최고 등급 달성','Top medal earned'):tx('다음 메달까지 ','Next medal in ')+(medals[tier]-points))+'</small></div>'+
     stats([[p.took,tx('점령','Captures')],[p.maxLands,tx('최대 영토','Peak lands')],[p.best||0,tx('최고 콤보','Best combo')]])+
     '<div class="draftSummary">'+g.blitz.choices.map((n,k)=>'<span>'+badge(picks[k][n][0])+picks[k][n][1+pref.lang]+'</span>').join('')+'</div>'+
@@ -584,7 +584,7 @@ function refreshStore(){
 }
 function campaignHUD(live){
   const p=G.me,relic=G.relic!=null,ordered=live&&p.objective!=null
-  $('mission').hidden=!live
+  $('mission').hidden=true
   $('routeBar').hidden=!ordered
   $('treasure').hidden=!relic
   $('expedition').hidden=!relic||!live
@@ -600,9 +600,8 @@ function campaignHUD(live){
     set('treasure',badge(5)+'<span><b>'+esc(W.cells[i].name[pref.lang])+'</b><small>'+esc(name)+' · '+Math.ceil(G.shift-G.t)+tx('초 후 이동','s to move')+'</small></span>')
   }
   if(!live)return
-  const job=contract(G,p)
   const buffs=powers.filter(v=>p.buffs?.[v.id]>G.t).map(v=>badge(v.art)+Math.ceil(p.buffs[v.id]-G.t)+'s').join(' ')
-  set('mission',badge(6)+'<span><b>'+job.label[pref.lang]+' '+job.value+'/'+job.goal+'</b><small>+'+job.reward+' G'+(buffs?' · '+buffs:'')+'</small></span>')
+  $('up').title=buffs?tx('강화 적용 중','Buff active'):tx('전술 상점','Tactics')
   if(!ordered)return
   const i=p.objective,path=p.waypoints||[],base=path[0],next=path[1]
   const flying=G.marches.some(m=>m.p===p.id&&m.expedition===i)
@@ -611,7 +610,7 @@ function campaignHUD(live){
   const n=waves.reduce((sum,m)=>sum+m.n,0)
   const support=G.marches.filter(m=>m.p===p.id&&m.path.at(-1)===base)
   const moving=n?waves:support
-  const desc=flying?tx('원정대','Expedition'):p.rally?tx('집결','Rally'):G.shield(next)?tx('수도 보호','Shield'):n?tx('진격','March'):support.length?tx('지원','Support'):tx('병력 충원','Regroup')
+  const desc=flying?tx('원정대','Expedition'):p.rally?tx('계속 집결','Rallying'):G.shield(next)?tx('수도 보호','Shield'):n?tx('진격','March'):support.length?tx('지원','Support'):tx('병력 충원','Regroup')
   const note=moving.length?' +'+moving.reduce((sum,m)=>sum+m.n,0)+' · '+Math.min(...moving.map(m=>eta(G,m))).toFixed(1)+tx('초','s'):
     G.shield(next)?' '+Math.ceil(GRACE-G.t)+tx('초','s'):base!=null?' · '+G.arm[base]+(next!=null?' vs '+G.arm[next]:''):''
   set('routeFocus',badge(p.rally?3:7)+'<span><b>'+esc(W.cells[i].name[pref.lang])+(p.rally||flying?'':' · '+Math.max(0,path.length-1)+tx('칸',' tiles'))+'</b><small>'+desc+note+'</small></span>')
@@ -626,7 +625,9 @@ function upgrades(receipt=''){
   const keep=popup==='upgrades'?$('content').scrollTop:0
   const items=researchNames().map((name,k)=>'<button class="gear tech" id="tech'+k+'" data-buy="'+k+'">'+forge(k)+'<span><b>'+name+' · Lv.'+p.level[k]+'</b><small></small><output></output></span><strong></strong></button>').join('')
   const card=v=>'<button class="gear" data-power="'+v.id+'" id="buy_'+v.id+'">'+forge(v.art+3)+'<span><b>'+v[pref.lang?'en':'ko']+'</b><small>'+v.desc[pref.lang]+'</small></span><strong></strong></button>'
-  const body='<div class="funds"><div id="wallet"></div><div id="tipBuy"></div></div><div id="receipt" role="status"></div>'+
+  const job=contract(G,p)
+  const mission='<div class="job">'+job.label[pref.lang]+' '+job.value+' / '+job.goal+' · +'+job.reward+' G</div>'
+  const body='<div class="funds"><div id="wallet"></div><div id="tipBuy"></div></div><div id="receipt" role="status"></div>'+mission+
     '<h3 class="shelfTitle">'+tx('이번 판 끝까지','Lasts all match')+'</h3><div class="gearList">'+items+card(powers.find(v=>v.id==='crown'))+'</div>'+
     '<h3 class="shelfTitle">'+tx('즉시 발동','Instant tactics')+'</h3><div class="gearList">'+powers.filter(v=>v.id!=='crown').map(card).join('')+'</div>'
   modal('upgrades',tx('전술 상점','Tactics'),forge(8),body,'<button class="gold" id="applyUp">'+(G.duel?tx('전투 진행 중 · 복귀','Live · Return'):tx('전투 재개','Resume'))+'</button>',true)
@@ -684,7 +685,7 @@ function newRound({daily=null,duel=null,saved=null,spawn=null,bonus=null,watch=p
     const p=G.me,c=W.cards[p.code];unlocked.add(p.hero);store('unlocked',[...unlocked])
     if(!saved){voiceAt=-1e9;speak(c.code,false,G.royale?'royale':'intro')}
   }
-  readyAt=performance.now()+(saved?0:1700);lastTime=performance.now();hud(true);save()
+  readyAt=performance.now()+(saved?0:800);lastTime=performance.now();hud(true);save()
   if(G.blitz){
     map.home(true);map.draw(performance.now())
     if(decision(G)>=0)draft()
@@ -752,7 +753,7 @@ function onEvent(e){
   }
 
   if(e.type==='support'&&e.id===me)effect('support',e.i)
-  if(e.type==='depart'&&e.m.p===me&&e.m.auto)effect('send',e.m.at)
+
   if(e.type==='capture'){
     if(e.p===me){
       if(e.chain&&[3,5,8].includes(e.chain)){
@@ -855,7 +856,7 @@ function orderFeedback(i){
   const friendly=G.own[i]===G.human
   effect('send',i)
   if(!friendly)speak(G.me.code,false,'attack')
-  message(W.cells[i].name[pref.lang]+(friendly?tx(' 집결 시작',' · Rallying'):tx(' 진격 시작',' · Advancing')),1100)
+  $('status').textContent=''
   hud(true);save()
 }
 function cancelObjective(){
@@ -883,8 +884,8 @@ const crownIcon='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"
 function ordersHUD(){
   const p=G.me,home=$('stronghold'),strike=$('strike')
   const off=!p?.alive||phase!=='battle'
-  home.hidden=off
-  if(off){strike.hidden=true;map.suggest=-1;map.threat=0;return}
+  home.hidden=off||!G.danger()
+  if(off){$('rallyNow').hidden=true;strike.hidden=true;map.suggest=-1;map.threat=0;return}
   const threat=map.threat=G.danger(),active=p.guardUntil>G.t,wait=Math.ceil((p.guardReady||0)-G.t)
   if(threat&&!lastThreat&&G.t-alarmAt>12){
     alarmAt=G.t;speak(p.code,false,'alarm')
@@ -901,8 +902,17 @@ function ordersHUD(){
   map.offer=target
   map.suggest=target?.i??-1
   strike.hidden=!target
-  if(!target)return
-  const label=G.capital(target.i)?tx('수도 공략','Capital'):p.chain?tx('콤보 잇기','Chain'):tx('추천 공격','Attack')
+  const idle=$('rallyNow')
+  idle.hidden=!!target||ordered||!!threat||G.selected>=0
+  if(!target){
+    if(!idle.hidden){
+      const f=G.marches.find(m=>m.p===p.id&&G.own[m.path.at(-1)]!==p.id)
+      idle.disabled=!!f
+      idle.textContent=f?W.cells[f.path.at(-1)].name[pref.lang]+' · '+f.n+tx('명 이동 중',' marching'):tx('전선에 병력 모으기','Reinforce frontier')
+    }
+    return
+  }
+  const label=G.capital(target.i)?tx('수도 공략','Capital'):p.chain?tx('콤보 잇기','Chain'):tx('점령하기','Capture')
   const t=W.cells[target.i]
   const reward=G.capital(target.i)?tx('진영 흡수','Annex'):t.spec==='mine'?tx('금광','Mine'):t.spec==='range'?tx('궁수탑','Tower'):t.spec==='fort'?tx('요새','Fort'):'+'+(t.city?6:3)+' G'
   set('strike',forge(1)+'<span><small>'+label+' · '+reward+'</small><b>'+esc(W.cells[target.i].name[pref.lang])+'</b></span><strong>'+target.n+' <i>vs</i> '+target.def+'</strong>')
@@ -951,7 +961,7 @@ function showRace(p){
   const title=daily?(next?tx('다음 메달','Next medal'):tx('금메달','Gold')):relic?tx('보물 90초 보유','Hold for 90s'):G.royale?tx('최후의 생존자','Last standing'):tx('영토 60% 점령','Take 60%')
   const diff=daily?(next?tx('남은 점수 ','Need ')+(next-points):points+tx('점',' pts')):lead
   const delta=!daily&&now<placeUntil&&placeDelta?'<em class="'+(placeDelta>0?'gain':'loss')+'">'+(placeDelta>0?'▲':'▼')+Math.abs(placeDelta)+'</em>':''
-  const rank=daily?points+tx('점',' pts'):'#'+place
+  const rank=daily?tx('속공','Blitz'):'#'+place
   set('scoreboard','<button class="raceCard" data-faction="'+p.id+'"><span class="rankNum">'+rank+delta+'</span><span class="raceText"><b>'+title+'</b><small>'+diff+'</small></span><span class="myLand">'+value+unit+'<small>'+tx('생존 ','Alive ')+alive+'</small></span></button>')
   if(!daily){
     $('goal').textContent=relic?value+' / 90s':G.royale?tx('종료 시 영토 1위','Most land at time'):value+' / '+G.map.goal+unit
@@ -980,7 +990,9 @@ function hud(force=false){
     bind('join',()=>{G.queue=!G.queue;hud(true);save()});return
   }
   const code=p.code
-  set('player','<span class="coat" style="--c:'+TEAM[p.slot]+'">'+heroArt(p.hero)+'</span><span class="p-info"><strong>'+esc(W.cards[code].name[pref.lang])+'</strong><span class="row"><span>'+ico(6)+p.total+'</span><span class="loot">'+ico(4)+Math.floor(p.coins)+'</span></span></span>')
+  let production=0
+  for(const i of G.map.ids)if(G.own[i]===p.id)production+=G.production(i)
+  set('player','<span class="coat" style="--c:'+TEAM[p.slot]+'">'+heroArt(p.hero)+'</span><span class="p-info"><strong>'+esc(W.cards[code].name[pref.lang])+'</strong><span class="row"><span>'+ico(6)+p.total+'</span><span class="outputRate">+'+production.toFixed(1)+tx('/초','/s')+'</span></span></span>')
   if(sel>=0){
     const t=W.cells[sel],tag=G.capital(sel)?tx('수도','Capital'):specText(t.spec)
     const detail=G.shield(sel)?tx('보호 ','Shield ')+Math.ceil(GRACE-G.t)+'s':roleText(t.spec)
@@ -989,6 +1001,7 @@ function hud(force=false){
     bind('selX',()=>{G.selected=-1;hud()})
   }
   const button=(key,sprite,title,detail,cls='')=>{
+    $(key).setAttribute('aria-label',title+' · '+detail)
     set(key,sprite+'<div>'+title+'<small>'+detail+'</small></div>');$(key).className='order '+cls
   }
   const base=p.waypoints?.[0],town=G.own[base]===p.id?base:p.home
@@ -996,7 +1009,7 @@ function hud(force=false){
   button('train',forge(0),tx('모병 +','Hire +')+slots,tx('18 골드','18 gold'),p.coins>=18?'':'disabled')
   button('up',forge(8),tx('전술 상점','Tactics'),Math.floor(p.coins)+tx(' 골드',' gold'),'upgrade-action')
   $('up').classList.toggle('available',p.level.some((_,k)=>cost(p,k)<=p.coins)||powers.some(v=>canBuy(p,v)))
-  button('autoB',forge(6),tx('자동 진격','Auto'),G.auto?'ON':'OFF',G.auto?'active':'')
+  button('autoB',forge(6),tx('자동 개척','Auto claim'),G.auto?'ON':'OFF',G.auto?'active':'')
   $('autoB').setAttribute('aria-pressed',String(G.auto))
   button('sendB',forge(4),tx('출정 비율','Send'),G.half?tx('절반','Half'):tx('전부','All'),'highlight')
 }
@@ -1052,6 +1065,15 @@ function setup(){
     message(tx('원정대 20명 출발 · 보물 도시로 직행','20 recruits en route to the relic'),1600)
     hud();save()
   })
+  bind('rallyNow',()=>{
+    const p=G.me
+    if(!p?.alive||popup||paused)return
+    const front=G.map.ids.filter(i=>G.own[i]===p.id&&G.map.nb[i].some(j=>G.own[j]!==p.id))
+    const score=i=>G.map.nb[i].filter(j=>G.own[j]!==p.id&&!G.shield(j)).length*5-G.arm[i]
+    const i=front.sort((a,b)=>score(b)-score(a))[0]??p.home
+    focusCity(i)
+    order(i)
+  })
   bind('mission',upgrades)
   label('routeCancel',tx('지시 해제','Cancel order'))
   bind('tactical',()=>{
@@ -1062,7 +1084,7 @@ function setup(){
   bind('zIn',()=>map.zoom(1.35));bind('zOut',()=>map.zoom(1/1.35))
   bind('speed',()=>{pref.speed=pref.speed===1?2:pref.speed===2?4:1;hud();savePref()})
   bind('scoreboard',rankModal);bind('player',personal);bind('train',train);bind('up',upgrades)
-  bind('autoB',()=>{G.auto=!G.auto;G.me.assist=G.auto;remote('auto',G.auto);G.me.next=G.t+.45;message(G.auto?tx('자동 전진을 시작합니다.','Auto advance on.'):tx('직접 출정을 지휘합니다.','Manual control on.'));hud();save()})
+  bind('autoB',()=>{G.auto=!G.auto;G.me.assist=G.auto;remote('auto',G.auto);G.me.next=G.t+.45;message(G.auto?tx('빈 땅만 자동으로 점령합니다','Auto claim neutral land'):tx('직접 출정을 지휘합니다.','Manual control on.'));hud();save()})
   bind('sendB',()=>{G.half=!G.half;G.me.split=G.half;remote('half',G.half);message(G.half?tx('절반만 출정합니다.','Send half the garrison.'):tx('한 명을 남기고 모두 출정합니다.','Send all but one defender.'));hud();save()})
   document.addEventListener('click',e=>{const b=e.target.closest('button:not(:disabled)')
     if(!b||!pref.sound||b.matches('[data-power],[data-voice],[data-buy],[data-cast],#tSound,#train,#tPlay,#strike,#stronghold'))return

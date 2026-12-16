@@ -15,8 +15,7 @@ export function objective(royale,relic,lang){
 export function preview(g,p){
   let rate=0
   for(const i of g.map.ids){
-    if(g.own[i]!==p.id||g.arm[i]>=(p.home===i?45:30)||g.arm[i]+g.incoming(i,p.id)>=99)continue
-    rate+=g.rate(i)
+    if(g.own[i]===p.id)rate+=g.production(i)
   }
   const growth=1+.2*p.level[0]+(p.renown||0)*.03
   const [attack,defense]=g.strength(p.home,p.id,10)

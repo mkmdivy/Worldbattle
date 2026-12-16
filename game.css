@@ -593,3 +593,49 @@ dialog.wide{width:min(720px,calc(100vw - 28px))}
  .gear small{font-size:12px;margin:2px 0}.gear b,.gear output{font-size:15px}
  .shelfTitle{margin:11px 0 7px;font-size:15px}
 }
+
+/* The map is the main production display. Reserve alerts for actual threats. */
+#match #mission,#match.placing #rallyNow{display:none}
+.outputRate{color:#7bffcd}
+.job{text-align:center;background:#112542;padding:6px;border-radius:8px;color:#ffdd85;font-size:14px}
+#rallyNow{position:absolute;bottom:calc(var(--safe-b) + 99px);left:50%;transform:translateX(-50%);background:linear-gradient(#226495,#103d67);border:2px solid #9deafa;border-radius:14px;padding:12px 17px;color:#fff;box-shadow:0 3px #102e49;font-size:17px}
+#rallyNow:disabled{opacity:1;background:#0a2e47c9;box-shadow:none;border:0;color:#a8ffe5}
+#match #sendB{color:white;background:#1f3a58;text-shadow:none}
+#match #sendB small{color:#b4d7f4}
+#match #strike{border-radius:17px;background:linear-gradient(165deg,#119f75,#036955);box-shadow:inset 0 2px #c5ffc655,0 4px #063631,0 6px 12px #07162b44}
+#match #strike strong{white-space:nowrap}
+#match .rankNum em{font-size:12px;top:80%}
+@media(max-width:760px) and (min-height:491px){
+ #match #overview{display:none}
+ #match #player{bottom:calc(var(--safe-b) + 93px);left:var(--safe-x);max-width:37vw;padding:5px 7px;min-height:47px}
+ #match #player .coat{display:none}
+ #match .p-info strong{font-size:14px}
+ #match #player .row{font-size:13px;gap:4px}
+ #match #player .row .art{width:15px}
+ #match #orders button{min-height:58px;display:grid;place-items:center;gap:2px;align-content:center}
+ #match #orders button>div{font-size:14px}
+ #match #orders button small{display:block;font-size:12px;margin:2px 0 0}
+ #match #orders .forge{width:23px}
+ #match #zoom{bottom:calc(var(--safe-b) + 155px)}
+ #match #zoom :is(#zIn,#zOut){display:none}
+ #match :is(#rallyNow,#strike,#routeBar){left:auto;right:var(--safe-x);bottom:calc(var(--safe-b) + 93px);transform:none;max-width:59vw;min-height:47px}
+ #match #strike{gap:5px;padding:5px 8px}
+ #match #strike b{max-width:24vw}
+ #match #strike strong{padding:6px;font-size:15px}
+ #match #strike .forge{width:24px}
+ #match #routeFocus{min-width:0}
+ #match #routeFocus .atlas-icon{display:none}
+ #match #routeFocus b{max-width:32vw}
+ #match #routeCancel{flex:none}
+ #match #rallyNow{padding:8px 12px;font-size:15px}
+ #match #combo{top:calc(var(--safe-t) + 103px)}
+ #match:not(.hasRelic) #status{top:calc(var(--safe-t) + 108px)}
+ #match:not(.hasRelic):has(#stronghold:not([hidden])) :is(#combo,#status){display:none}
+ #match #stronghold{top:calc(var(--safe-t) + 104px)}
+ #match #treasure{top:calc(var(--safe-t) + 106px)}
+ #match.hasRelic #combo{top:calc(var(--safe-t) + 166px)}
+ #match.hasRelic:has(#stronghold:not([hidden])) #treasure{left:auto;right:var(--safe-x);transform:none;max-width:45vw}
+ #match #expedition{bottom:calc(var(--safe-b) + 158px)}
+}
+@media(max-width:370px){#match #strike .forge{display:none}#match #player .row .art{display:none}#match #strike small{font-size:11px}}
+@media(max-height:490px){#match #rallyNow{bottom:calc(var(--safe-b) + 72px);font-size:13px;padding:7px}}

@@ -1,5 +1,5 @@
 import {dailyRandom,decision,score} from './blitz.mjs?v=sprint1'
-import {nextRelic,tickRelic,active,boost,tickCampaign,spend,clearOrder} from './campaign.mjs?v=sprint1'
+import {nextRelic,tickRelic,active,boost,tickCampaign,spend,clearOrder} from './campaign.mjs?v=city1'
 // World Battle. All gameplay is independent of the scene and DOM.
 export const MODES = {
   europe:   ['유럽','Europe',8,[-12,60,25,71]],
@@ -211,6 +211,8 @@ export class Match{
       }
       this.arm[p.home]+=6*(3-held.length)
     }
+    // Let players see the first production cycle before any assisted launch.
+    for(const p of this.players)if(!p.bot)p.next=8
     this.count();this.updateRegions()
     if(options.relic&&!this.duel){
       this.limit=360;this.map.goal=90
@@ -246,6 +248,11 @@ export class Match{
     const p=this.players[this.own[i]];if(!p)return 0
     const t=this.world.cells[i];const r=p.home===i?.64:t.city===2?.32:t.city===1?.23:.15
     return r*(this.blitz&&p===this.me&&this.blitz.choices[2]===0?2:1)*(p.boost?2:1)*(this.perk(p,'supply')?1.4:1)*(1+p.level[0]*.2+boost(p))*(active(p,'chest',this.t)?2:1)*(this.contOwner[t.cont]===p.id?2:1)*(this.frenzy?1.7:1)
+  }
+  production(i){
+    const id=this.own[i]
+    if(id<0)return 0
+    return this.arm[i]>=(this.capital(i)?45:30)||this.arm[i]+this.incoming(i,id)>=HARD?0:this.rate(i)
   }
   income(p){return (this.blitz&&p===this.me&&this.blitz.choices[1]===2?2:1)*(.63+.075*p.lands+.21*p.mines)*(this.perk(p,'gold')?(p.code==='MC'?1.6:1.2):1)}
   recruit(id,i){
@@ -488,6 +495,24 @@ export class Match{
   act(id){
     const p=this.players[id],isUser=this.duel?!p.bot:id===this.human,d=DIFF.indexOf(this.diff)
     p.next=this.t+(isUser?3.9:[4.8,3.8,2.55][d])*(.84+this.rng()*.3)*(this.frenzy?.53:1)
+    if(isUser){
+      // A single, conservative expansion front. Manual orders and defense take priority.
+      p.next=this.t+(this.frenzy?3:6)
+      if(this.danger(id)||this.marches.some(m=>m.p===id))return
+      let best=null
+      for(const src of this.map.ids){
+        if(this.own[src]!==id)continue
+        const n=Math.min(12,this.number(src,this.duel?p.split:this.half),this.arm[src]-(src===p.home?10:4))
+        if(n<3)continue
+        for(const target of this.map.nb[src]){
+          if(this.own[target]!==-1||this.odds(target,id,n)<.83)continue
+          const score=(this.world.cells[target].spec==='mine'?3:0)+n-this.arm[target]
+          if(!best||best.score<score)best={src,target,n,score}
+        }
+      }
+      if(best)this.move(best.src,best.target,id,best.n,true)
+      return
+    }
     const candidates=new Set(),back=[]
     for(const i of this.map.ids)if(this.own[i]===id){
       const edge=this.map.nb[i].filter(j=>this.own[j]!==id)
@@ -518,9 +543,13 @@ export class Match{
     for(const i of this.map.ids){
       const id=this.own[i];if(id<0)continue
       this.support(i,id,dt)
-      if(this.arm[i]>=(this.capital(i)?45:30)||this.arm[i]+this.incoming(i,id)>=HARD){this.acc[i]=0;continue}
-      this.acc[i]+=dt*this.rate(i)
-      if(this.acc[i]>=1){this.arm[i]++;this.acc[i]--}
+      const speed=this.production(i)
+      if(!speed){this.acc[i]=0;continue}
+      this.acc[i]+=dt*speed
+      if(this.acc[i]>=1){
+        this.arm[i]++;this.acc[i]--
+        if(!this.players[id].bot)this.event('birth',{id,i})
+      }
     }
     for(const p of this.players)if(p.chain&&this.t-p.last>chainWindow(p.chain)){
       p.chain=0;p.route=[]
