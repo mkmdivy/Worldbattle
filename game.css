@@ -419,3 +419,6 @@ dialog.wide{width:min(720px,calc(100vw - 28px))}
  #expedition .atlas-icon{width:22px}
 }
 @media(max-height:490px){#relicDock{top:calc(var(--safe-t) + 58px)}}
+.guards{--url:url(art/guards.webp)}
+.palaces{--url:url(art/palaces.webp)}
+.coat .guards{width:93%;margin:0 auto;translate:0 2%}

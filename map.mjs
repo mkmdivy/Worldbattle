@@ -1,4 +1,4 @@
-import {marchProgress,realms,stackType,dist} from './engine.mjs?v=atlas3'
+import {marchProgress,realms,dist} from './engine.mjs?v=atlas3'
 export const TEAM=['#3486f4','#f35952','#29bb74','#ffb82c']
 const EDGE=['#123d9c','#a32f3c','#107552','#b86015']
 const LIGHT=['#8bcbff','#ff9d79','#98eda4','#ffe16f']
@@ -11,7 +11,7 @@ const shade=['#aad463','#e1b06a','#e5f3fc','#85c974']
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
 export const ART={}
 export async function preload(){
-  const sheets=['kingdoms','captains','legends','units','icons','ground','sea','impact','towns','run','orders']
+  const sheets=['kingdoms','captains','legends','units','icons','ground','sea','impact','guards','palaces','landmarks','run','orders']
   await Promise.all(sheets.map(async key=>{const img=new Image();img.src='art/'+key+'.webp';await img.decode();ART[key]=img}))
 }
 const poly=(r,cut=.077)=>{
@@ -30,7 +30,12 @@ function drawArt(c,key,tile,x,y,size,flip=false){
   const img=ART[key];if(!img)return
   const w=img.width/4,h=img.height/4,px=(tile%4)*w,py=Math.floor(tile/4)*h
   if(flip){c.save();c.translate(x,y);c.scale(-1,1);x=y=0}
-  c.drawImage(img,px+1,py+1,w-2,h-2,x-size/2,y-size/2,size,size)
+  // Landmarks have nonuniform row heights. Center each crop without stretching.
+  const rows=[0,.274,.497,.735,1],row=Math.floor(tile/4)
+  const sy=key==='landmarks'?rows[row]*img.height:py
+  const sh=key==='landmarks'?(rows[row+1]-rows[row])*img.height:h
+  const k=size/Math.max(w,sh)
+  c.drawImage(img,px+1,sy+1,w-2,sh-2,x-w*k/2,y-sh*k/2,w*k,sh*k)
   if(flip)c.restore()
 }
 function crown(c,x,y,size,fill='#ffdb51'){
@@ -46,11 +51,14 @@ function type(c,text,x,y,size,color='#fff',stroke='#133051',line=3){
   if(line){c.lineWidth=line;c.strokeStyle=stroke;c.strokeText(text,x,y+.5)}
   c.fillStyle=color;c.fillText(text,x,y)
 }
+const styles=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,7,0,14,14,15,14,15,15,15,9,12,7,8,0,12,2,9,5]
+export const styleOf=hero=>styles[hero]??0
+export const uniform=hero=>hero<=13||hero===16||hero===20?['guards',styleOf(hero)]:[realms[hero][3],realms[hero][4]]
 function decoration(t){
-  const n=t.ground===1?9:t.ground===2?(t.id%3===0?10:12):t.ground===3?(t.id%9===0?15:8):[11,13,6,11][t.id%4]
-  return ['towns',n]
+  const pool=[[4,5,6,7,3],[8,9],[10,11],[12,13,15]][t.ground]
+  return ['landmarks',pool[t.id%pool.length]]
 }
-function prop(t){return t.spec==='range'?['towns',4]:t.spec==='fort'?['towns',5]:t.spec==='mine'?['towns',7]:decoration(t)}
+function prop(t){return t.spec==='range'?['landmarks',0]:t.spec==='fort'?['landmarks',1]:t.spec==='mine'?['landmarks',2]:decoration(t)}
 export class BattleMap{
   constructor(canvas,world,raster,action){
     this.canvas=canvas;this.c=canvas.getContext('2d',{alpha:false});this.world=world;this.action=action
@@ -248,7 +256,7 @@ export class BattleMap{
     g.save();g.clip(topShape)
     g.fillStyle=tint;g.fillRect(-10,-10,20,20)
     const a=ART.ground,dim=a.width/2,sz=dim*.5,x=t.ground%2*dim+14+(t.id*55)%188,y=Math.floor(t.ground/2)*dim+16+(t.id*29)%205
-    g.globalAlpha=team<0?.85:.22;g.drawImage(a,x,y,sz,sz,-10,-10,20,20)
+    g.globalAlpha=team<0?.48:.12;g.drawImage(a,x,y,sz,sz,-10,-10,20,20)
     if(team>=0){g.globalAlpha=.66;g.fillStyle=TEAM[team];g.fillRect(-10,-10,20,20)}
     g.globalAlpha=1
     const grad=g.createLinearGradient(-4,-10,5,10);grad.addColorStop(0,'#ffffe04a');grad.addColorStop(.64,'#ffffff00');grad.addColorStop(1,'#0e633528')
@@ -427,7 +435,7 @@ export class BattleMap{
       const p=tiles[l],q=tiles[r];c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x,q.y)
       c.strokeStyle='#16507866';c.lineWidth=1.5;c.stroke();c.setLineDash([.5,1.35]);c.lineWidth=.4;c.strokeStyle='#fff9c8';c.stroke();c.setLineDash([])
       if(R>24&&dist(p,q)>26){const k=.54
-        drawArt(c,'towns',14,p.x+(q.x-p.x)*k,p.y+(q.y-p.y)*k,5.4)
+        drawArt(c,'landmarks',14,p.x+(q.x-p.x)*k,p.y+(q.y-p.y)*k,5.4)
       }
     }
     for(const i of vis){
@@ -454,40 +462,39 @@ export class BattleMap{
       const t=tiles[i],p=g.own[i],who=g.players[p],slot=who?.slot,cap=g.capital(i),mine=p>=0&&p===g.human
       let {x,y}=this.point(t)
       if(R<12){
-        if(cap)drawArt(c,'towns',slot%4,x,y-2,Math.max(12,R*1.6))
+        if(cap)drawArt(c,'palaces',styleOf(who.hero),x,y-2,Math.max(12,R*1.6))
         else if(p>=0){c.beginPath();c.arc(x,y,2,0,Math.PI*2);c.fillStyle='#fff';c.fill()}
         continue
       }
-      const size=cap?R*1.26:p>=0?R*.91:t.spec==='wild'?R*.72:R*.92
-      let art=cap?['towns',slot%4]:prop(t)
-      if(p>=0&&!cap){art=['units',(slot%4)*4+stackType(this.world,i,g.arm[i])]}
-      let py=y-R*(large?(cap?.30:.23):.17)
-      if(detail&&p>=0&&t.spec!=='wild'&&!cap){const propArt=prop(t);drawArt(c,...propArt,x-R*.36,y-R*.26,R*.61);x+=R*.19}
-      if(detail&&p<0&&t.spec!=='wild'&&t.id%3===1){const [k,j]=decoration(t);drawArt(c,k,j,x+R*.35,y-R*.19,R*.42)}
-      shadow(c,x,py+size*.35,size*.34,size*.085)
-      if(cap||p>=0||R>23||t.spec!=='wild'){
+      const occupied=p>=0,resource=t.spec!=='wild'
+      const size=R*(cap?1.06:occupied?g.arm[i]>=15?.92:.79:resource?.73:.51)
+      const art=cap?['palaces',styleOf(who.hero)]:occupied?uniform(who.hero):prop(t)
+      const py=y-R*(large?.19:.14)
+      if(detail&&occupied&&resource&&!cap){
+        drawArt(c,...prop(t),x-R*.36,y-R*.15,R*.48)
+        x+=R*.16
+      }
+      if(cap||occupied&&R>21||!occupied&&(resource&&R>23||R>38)){
         c.save()
-        if(large){c.shadowColor='#18281b65';c.shadowBlur=3;c.shadowOffsetY=3}
-        if(large&&p>=0&&!cap&&g.arm[i]>=15){
-          const hero=realms[who.hero]
-          drawArt(c,hero[3],hero[4],x,py,size*1.09,slot%2===1)
-        }else drawArt(c,...art,x,py,size,!cap&&p>=0&&slot%2===1)
+        if(!occupied&&!resource)c.globalAlpha=.74
+        shadow(c,x,py+size*.39,size*.35,size*.075)
+        drawArt(c,...art,x,py,size,!cap&&occupied&&!mine)
         c.restore()
       }
       if(detail&&cap&&!mine&&g.shield(i))drawArt(c,'icons',14,x+R*.36,py+R*.1,R*.39)
       x=this.point(t).x
-      let f=clamp(R*.26,11,20),tw=Math.max(f*1.43,String(g.arm[i]).length*f*.58+f*.75),bh=f*1.25,by=y+(large?.205:.28)*R
-      if(R>23||p!==-1||i===sel||i===this.hover){
-        c.fillStyle=p>=0?EDGE[slot]:'#334936d9';c.strokeStyle=p>=0?'#fff7d1':'#fffce299';c.lineWidth=R>27?1.5:1
+      let f=clamp(R*.26,11,20),tw=Math.max(f*1.43,String(g.arm[i]).length*f*.58+f*.75),bh=f*1.25,by=y+(R<21?0:large?.21:.255)*R
+      if(R>39||p!==-1||i===sel||i===this.hover||R>21&&g.map.nb[i].some(j=>g.own[j]===g.human&&g.human>=0)){
+        c.fillStyle=mine?'#0c2543':p>=0?EDGE[slot]:'#193039bb';c.strokeStyle=mine?'#ffeb88':p>=0?'#fff7d1':'#fffce277';c.lineWidth=R>27?1.5:1
         c.beginPath();c.roundRect(x-tw/2,by-bh/2,tw,bh,bh*.38);c.fill();c.stroke()
         type(c,String(g.arm[i]),x,by+.6,f,'white','',0)
       }
-      if(this.labels&&(large||cap&&detail||i===sel&&detail)){
+      if(this.labels&&(cap&&detail||large&&(mine||resource||R>83||g.map.nb[i].some(j=>g.own[j]===g.human&&g.human>=0)))){
         let txt=t.name[this.lang],fs=clamp(R*.214,11,17)
         c.font=fs+'px Lilita,Jua,sans-serif'
         while(txt.length>2&&c.measureText(txt).width>R*1.19){txt=txt.slice(0,-1)}
         if(txt!==t.name[this.lang])txt+='…'
-        type(c,txt,x,y+.525*R,fs,'#fffdeb','#1a3945',Math.max(2.5,fs*.23))
+        type(c,txt,x,y+.54*R,fs,mine?'#fffbd9':'#fff','#152d46',Math.max(2.5,fs*.24))
       }
     }
   }
@@ -541,7 +548,7 @@ export class BattleMap{
         if(m.expedition!=null&&ART.orders){
           const w=ART.orders.width/3
           c.drawImage(ART.orders,w,0,w,w,x-size/2,y-size*.82,size,size)
-        }else drawArt(c,sea?'towns':'run',sea?14:(slot%4)*4+Math.floor(stride)%4,x,y-size*(.19+lift),size*1.14,b.x<a.x)
+        }else drawArt(c,sea?'landmarks':'run',sea?14:(slot%4)*4+Math.floor(stride)%4,x,y-size*(.19+lift),size*1.14,b.x<a.x)
         if(j===0)type(c,''+m.n,x,y+size*.35,clamp(size*.44,12,17),'#fff',EDGE[slot],4)
       }
       c.restore()

@@ -2,7 +2,7 @@ import {expedition,direct,clearOrder,powers,spend,priceOf,contract,supplyTargets
 import {initSound,playFx,duckVoice,preloadAudio,mix,stopVoice,voiceCue} from './audio.mjs?v=atlas3'
 import {partyRoom,linkRoom,command,duelFrame,receiveFrame} from './duel.mjs?v=atlas3'
 import {chainWindow,RUSH,MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs?v=atlas3'
-import {BattleMap,preload,TEAM} from './map.mjs?v=atlas3'
+import {BattleMap,preload,TEAM,uniform} from './map.mjs?v=atlas3'
 
 const $=id=>document.getElementById(id)
 const shapes={
@@ -19,7 +19,7 @@ const icon=k=>'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" strok
 const art=(sheet,i)=>'<span aria-hidden="true" class="art '+sheet+'" style="--x:'+i%4+';--y:'+Math.floor(i/4)+'"></span>'
 const badge=i=>'<span aria-hidden="true" class="atlas-icon" style="--col:'+i%3+';--row:'+Math.floor(i/3)+'"></span>'
 const ico=i=>art('icons',i)
-const heroArt=i=>art(realms[i][3],realms[i][4])
+const heroArt=i=>art(...uniform(i))
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 const read=(k,f=null)=>{try{return JSON.parse(localStorage.getItem('wb_atlas_'+k))??f}catch{return f}}
@@ -768,7 +768,7 @@ function hud(force=false){
   const button=(key,sprite,title,detail,cls='')=>{
     set(key,sprite+'<div>'+title+'<small>'+detail+'</small></div>');$(key).className='order '+cls
   }
-  button('train',art('units',(p.slot%4)*4),tx('모병','Recruit'),tx('18 골드','18 gold'),p.coins>=18?'':'disabled')
+  button('train',heroArt(p.hero),tx('모병','Recruit'),tx('18 골드','18 gold'),p.coins>=18?'':'disabled')
   button('up',badge(5),tx('전술 상점','Tactics'),Math.floor(p.coins)+tx(' 골드',' gold'),'upgrade-action')
   $('up').classList.toggle('available',p.level.some((_,k)=>cost(p,k)<=p.coins)||powers.some(v=>canBuy(p,v)))
   button('autoB',ico(0),tx('자동','Auto'),G.auto?'ON':'OFF',G.auto?'active':'')
