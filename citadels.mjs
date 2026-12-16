@@ -34,11 +34,13 @@ export function render(kind,team,stage,island=false){
  function halo(x,y,r,col){
   const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col+'cf');g.addColorStop(1,col+'00');oval(x,y,r,r,g,null)
  }
- function ring(x,y,r,h,cols=[stone,sand,shade,deep]){
+ function ring(x,y,r,h,cols=[stone,sand,shade,deep],closed=true){
   const k=r*.25
-  c.beginPath();c.moveTo(x-r,y-h);c.lineTo(x-r,y);c.ellipse(x,y,r,k,0,Math.PI,0,true);c.lineTo(x+r,y-h);c.closePath()
+  c.beginPath();c.moveTo(x-r,y-h);c.lineTo(x-r,y);c.ellipse(x,y,r,k,0,Math.PI,0,true);c.lineTo(x+r,y-h)
+  if(!closed)c.ellipse(x,y-h,r,k,0,0,Math.PI)
+  c.closePath()
   finish(grad(x-r,y,x+r,y,cols))
-  oval(x,y-h,r,k,cols[0])
+  if(closed)oval(x,y-h,r,k,cols[0])
   c.beginPath();c.ellipse(x,y-h,r-.7,k-.6,0,Math.PI,Math.PI*.56,true);finish(null,'#ffffffaa',1.25)
  }
  const brass=[light,gold,bronze,'#6a362d']
@@ -123,9 +125,9 @@ export function render(kind,team,stage,island=false){
  if(kind===0){
   wall(0,-58,27,64)
   for(const a of [-17,0,17])arch(a,-78-Math.abs(a)*.23,4,23,true)
-  ring(0,-98,27,3,brass)
+  ring(0,-98,27,3,brass,false)
   flag(0,-217,26);cap(0,-129,39,58)
-  ring(0,-156,17,3,brass)
+  ring(0,-156,17,3,brass,false)
   turret(-38,-23,14,52);turret(38,-23,14,52)
   gem(0,-130,9,14)
  }else if(kind===1){
@@ -143,7 +145,7 @@ export function render(kind,team,stage,island=false){
   flag(-6,-216,31)
   wall(0,-59,32,78)
   arch(0,-95,7,25,true);arch(-22,-104,3,15,true);arch(22,-104,3,15,true)
-  ring(0,-82,35,7,[glow,bright,color,night])
+  ring(0,-82,35,7,[glow,bright,color,night],false)
   ring(0,-135,42,12,[glow,bright,color,night]);ring(0,-145,44,5,brass)
   for(let j=0;j<10;j++){
    let x=Math.cos(j*.628)*38,y=Math.sin(j*.628)*9-149
@@ -152,7 +154,7 @@ export function render(kind,team,stage,island=false){
   }
   for(const a of [-40,40]){wall(a,-21,15,58);ring(a,-83,18,6,brass);cap(a,-88,18,19)}
  }
- ring(0,-61,41,4,team===6?[stone,sand,shade,deep]:[glow,bright,color,night])
+ ring(0,-61,25,4,team===6?[stone,sand,shade,deep]:[glow,bright,color,night],false)
  arch(0,-11,11,34,true)
  for(const x of [-21,21]){
   poly([x-5,-56,x+5,-56,x+5,-30,x,-25,x-5,-30],color,bronze,1)
@@ -163,6 +165,7 @@ export function render(kind,team,stage,island=false){
   poly([-w,y,w,y,w+3,y+5,-w-3,y+5],i===0?shade:sand,deep,1)
  }
  if(island){pine(-65,16,35);pine(61,14,30);pine(71,12,19)}
+ if(stage>=2){for(const x of [-53,53]){flag(x,-109,12);turret(x,-15,10,40)}}
  if(stage>=3){gem(0,-60,8,11);for(const x of [-54,54])gem(x,-123,6,14)}
  collection.set(key,cn);return cn
 }

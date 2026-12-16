@@ -1,15 +1,1 @@
-{
-  "name": "world-battle",
-  "private": true,
-  "description": "Real-time world conquest with illustrated commanders, seven maps and mobile controls",
-  "scripts": {
-    "board": "node tools/board.js 10",
-    "test": "node --test test/engine.test.mjs",
-    "sim": "node test/sim.js",
-    "test:ui": "node test/flow.js",
-    "shots": "node test/shots.js"
-  },
-  "devDependencies": {
-    "playwright": "^1.51.0"
-  }
-}
+{"private":true,"type":"module","scripts":{"test":"node --test siege.test.mjs"}}

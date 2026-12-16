@@ -63,17 +63,17 @@ export class Globe{
     const d=Math.hypot(x-e.offsetX,y-e.offsetY-this.size*.22)
     if(d<min&&d<Math.max(18,this.size*.62)){min=d;id=i}
    }
-   if(id!=null){if(this.z<5)this.center(id);select(id)}
+   if(id!=null){if(this.z<5||e.offsetY<100||e.offsetY>this.h-60)this.center(id);select(id)}
   }
   canvas.onwheel=e=>{e.preventDefault();this.zoom(e.deltaY>0?.83:1.2)}
  }
  zoom(f){this.whole=false;this.z=clamp(this.z*f,this.fit,21)}
  center(i){
   this.whole=false;const [,,x,y]=this.places[i]
-  this.x=x;this.y=y;this.z=clamp(Math.min(this.w/49,this.h/47),6.2,14)
+  this.x=x;this.y=y;this.z=clamp(Math.min(this.w/46,this.h/50),6.2,14)
  }
  overview(){this.whole=true;this.x=0;this.y=-11;this.z=this.fit}
- draw(g,selected,lang,now){
+ draw(g,selected,lang,now,blend=0){
   const c=this.c,z=this.z,w=this.w,h=this.h,pts=this.places,tiles=g.tiles
   const ox=w/2-this.x*z,oy=h/2-this.y*z+Math.min(14,z)
   const pos=this.screen=pts.map(([,,x,y])=>[ox+x*z,oy+y*z])
@@ -120,7 +120,7 @@ export class Globe{
     if(u.home){c.fillStyle=col[0];c.fillRect(x-2,y-r*2,4,2*r)}
     continue
    }
-   const scale=(owned?u.home?1.09:1:.69)*size
+   const scale=(owned?u.home?1:.87:.7)*size
    c.save();c.translate(x,y)
    if(on||focus||u.home){
     const glow=focus?'#ff7755':on?'#ffd775':col[0]
@@ -139,7 +139,8 @@ export class Globe{
    if(owned){
     c.fillStyle='#102039';c.beginPath();c.arc(-r/2,yy+bh/2,8,0,Math.PI*2);c.fill();c.fillStyle=col[0];c.textAlign='center';c.font='bold 11px system-ui';c.fillText(u.level,-r/2,yy+bh/2+3.8)
    }
-   if(on||focus||front.has(i)||owned||z>8){
+   const crowded=visible.some(v=>v.id!==i&&Math.abs(pos[v.id][0]-x)<size*.68&&pos[v.id][1]>y&&pos[v.id][1]-y<size*1.35)
+   if((!crowded||on||focus)&&(on||focus||front.has(i)||owned||z>8)){
     const text=pts[i][lang]
     c.textAlign='center';c.font='bold '+clamp(z*1.42,11,15)+'px system-ui'
     c.lineWidth=3.6;c.strokeStyle='#0e1e33';c.strokeText(text,0,yy+22,size*1.02)
@@ -152,8 +153,12 @@ export class Globe{
    c.restore()
   }
   for(const m of g.s.shots){
-   const a=pos[m.a],b=pos[m.b],f=(g.s.turn-m.born)/(m.due-m.born)
-   if(Math.abs(pts[m.a][2]-pts[m.b][2])>180)continue
+   const a=pos[m.a],b=pos[m.b],f=(g.s.turn-m.born+blend)/(m.due-m.born)
+   if(Math.abs(pts[m.a][2]-pts[m.b][2])>180){
+    const from=f<.5?a:b,sgn=from[0]<ox?-1:1
+    const px=from[0]+sgn*(f<.5?f:1-f)*z*60,py=from[1]-size*.4
+    gradient(c,px,py,12,paint(m.p)[0]+'dd');oval(c,px,py,3,3,'#fff8df');continue
+   }
    const arc=Math.min(size,Math.hypot(b[0]-a[0],b[1]-a[1])*.34)
    const at=k=>[a[0]+k*(b[0]-a[0]),a[1]+k*(b[1]-a[1])-size*(.62-.32*k)-arc*Math.sin(k*Math.PI)]
    const [x,y]=at(f),color=paint(m.p)
