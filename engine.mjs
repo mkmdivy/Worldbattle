@@ -1,5 +1,5 @@
 import {dailyRandom,decision,score} from './blitz.mjs?v=sprint1'
-import {nextRelic,tickRelic,active,boost,tickCampaign,spend,clearOrder} from './campaign.mjs?v=royal2'
+import {nextRelic,tickRelic,active,boost,tickCampaign,spend,clearOrder} from './campaign.mjs?v=sprint1'
 // World Battle. All gameplay is independent of the scene and DOM.
 export const MODES = {
   europe:   ['유럽','Europe',8,[-12,60,25,71]],
