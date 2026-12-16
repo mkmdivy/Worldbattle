@@ -287,10 +287,18 @@ export class Match{
     p.guardUntil=this.t+2;p.guardReady=this.t+14
     return 1
   }
-  // Prefer profitable frontiers, keeping the previous target stable while still viable.
+  // Recommendations protect the capital and leave a garrison. Direct drags still allow an all-in.
+  available(i,id){
+    const p=this.players[id],half=id===this.human?this.half:!!p.split
+    const reserve=p.home===i?8:this.map.nb[i].some(j=>this.own[j]>=0&&this.own[j]!==id)?3:2
+    return Math.max(0,Math.min(this.number(i,half),this.arm[i]-reserve))
+  }
+  // Chain suggestions stay on the front the player opened.
   recommend(previous=-1){
     const p=this.me
     if(!p?.alive||this.over||this.selected>=0||this.danger())return null
+    if(this.marches.some(m=>m.p===p.id&&this.own[m.path.at(-1)]!==p.id))return null
+    const anchor=p.chain?p.route?.at(-1):null
     const front=new Set()
     for(const i of this.map.ids)if(this.own[i]===p.id){
       for(const j of this.map.nb[i])if(this.own[j]!==p.id)front.add(j)
@@ -298,9 +306,10 @@ export class Match{
     let best=null,high=-1
     for(const i of front){
       if(this.shield(i)||this.incoming(i,p.id)||p.plan?.target===i)continue
+      if(anchor!=null&&this.own[anchor]===p.id&&dist(this.world.cells[anchor],this.world.cells[i])>36)continue
       const sources=this.sources(i,p.id)
       if(!this.shield(p.home)&&sources.includes(p.home)&&!this.half&&this.map.nb[p.home].some(j=>this.own[j]>=0&&this.own[j]!==p.id))continue
-      const n=sources.reduce((sum,j)=>sum+this.number(j),0)
+      const n=sources.reduce((sum,j)=>sum+this.available(j,p.id),0)
       const odds=this.odds(i,p.id,n)
       if(odds<.65)continue
       const tile=this.world.cells[i]
@@ -385,8 +394,7 @@ export class Match{
     const p=this.players[id]
     if(!p?.alive||this.over||!this.map.set.has(i)||this.own[i]===id||this.shield(i)||
        this.incoming(i,id)||this.danger(id)||this.arm[i]!==defenders||!Number.isInteger(shown)||shown<=0)return 0
-    const half=id===this.human?this.half:!!p.split
-    const orders=this.sources(i,id).map(j=>[j,this.number(j,half)])
+    const orders=this.sources(i,id).map(j=>[j,this.available(j,id)])
     if(orders.reduce((sum,[,n])=>sum+n,0)<shown||this.odds(i,id,shown)<.65)return 0
     let left=shown
     for(const [j,n] of orders){

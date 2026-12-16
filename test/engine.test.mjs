@@ -456,7 +456,8 @@ test('Suggested attack matches the force sent, respects half and ignores shields
     g.half=half
     const a=g.recommend()
     assert.ok(a&&!g.shield(a.i))
-    assert.equal(g.launch(a.i),a.n)
+    assert.equal(g.quickOrder(g.human,a.i,a.n,a.def),a.n)
+    assert.ok(g.arm[g.me.home]>=8)
     assert.notEqual(g.recommend()?.i,a.i)
     g.selected=g.me.home
     assert.equal(g.recommend(),null)
@@ -761,4 +762,15 @@ test('Guest receives fractional production progress from host without changing t
   const before=guest.acc.slice()
   frame.acc=[-2];receiveFrame(guest,frame,1)
   assert.deepEqual(guest.acc,before)
+})
+test('Quick attack leaves reserves and offers no competing front in transit',()=>{
+  const g=match(),p=g.me
+  const i=g.map.nb[p.home][0]
+  g.own[i]=-1;g.arm[i]=1;g.arm[p.home]=20
+  for(const j of g.map.nb[i])if(j!==p.home&&g.own[j]===0)g.arm[j]=1
+  assert.equal(g.available(p.home,0),12)
+  assert.equal(g.quickOrder(0,i,19,1),0)
+  assert.equal(g.quickOrder(0,i,12,1),12)
+  assert.equal(g.arm[p.home],8)
+  assert.equal(g.recommend(),null)
 })
