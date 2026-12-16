@@ -10,7 +10,7 @@
   <link rel="preload" href="art/title.webp" as="image">
   <link rel="preload" href="art/cover.webp" media="(min-aspect-ratio: 1/1)" as="image">
   <link rel="preload" href="art/cover-mobile.webp" media="(max-aspect-ratio: 1/1)" as="image">
-  <link rel="stylesheet" href="game.css?v=parade1">
+  <link rel="stylesheet" href="game.css?v=pulse1">
 </head>
 <body>
   <main id="stage">
@@ -35,6 +35,7 @@
         <button id="arena" class="arena">
           <span id="arenaPic"></span><span id="arenaTitle"></span><i></i><span id="arenaMeta"></span><span class="switch" data-icon="swap"></span>
         </button>
+        <div id="purpose"></div>
         <button class="play gold" id="tPlay" disabled>
           <span class="shine"></span><span class="art icons" style="--x:0;--y:0"></span><span id="playText">전장 준비 중</span><i class="glint g3"></i>
         </button>
@@ -81,6 +82,6 @@
     <dialog id="modal"><div class="panel-top"><span id="modalIcon"></span><h2 id="modalTitle"></h2><button class="round close" data-icon="close" id="close" aria-label="닫기"></button></div><div id="content"></div><div id="foot"></div></dialog>
     <div id="notice" role="status" aria-live="polite"></div>
   </main>
-  <script type="module" src="game.mjs?v=parade1"></script>
+  <script type="module" src="game.mjs?v=pulse1"></script>
 </body>
 </html>
