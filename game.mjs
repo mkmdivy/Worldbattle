@@ -5,8 +5,8 @@ let pace=null,priorPlace=0,placeUntil=0,placeDelta=0
 import {expedition,direct,clearOrder,powers,spend,priceOf,contract,supplyTargets} from './campaign.mjs?v=city1'
 import {initSound,playFx,duckVoice,preloadAudio,mix,stopVoice,voiceCue} from './audio.mjs?v=sprint1'
 import {partyRoom,linkRoom,command,duelFrame,receiveFrame} from './duel.mjs?v=city1'
-import {eta,chainWindow,RUSH,MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs?v=city1'
-import {BattleMap,preload,TEAM,uniform} from './map.mjs?v=city1'
+import {eta,chainWindow,RUSH,MODES,realms,trait,DIFF,GRACE,RARES,Match,prepareBoard,makeRegion,cost} from './engine.mjs?v=front1'
+import {BattleMap,preload,TEAM,uniform} from './map.mjs?v=front1'
 
 const $=id=>document.getElementById(id)
 const shapes={
@@ -78,7 +78,7 @@ function duelMenu(invite=''){
 }
 function connectRoom(code,host){
   disconnect()
-  const url=location.origin+location.pathname+'?v=city1#join='+code
+  const url=location.origin+location.pathname+'?v=front1#join='+code
   modal('wait',tx('친구 대전','Online duel'),ico(0),'<div class="duelPair">'+heroArt(0)+'<strong>VS</strong>'+heroArt(1)+'</div><p id="linkState" class="sub">'+tx('연결 중…','Connecting…')+'</p>'+
     (host?'<div id="invite" hidden><strong>'+code+'</strong><input readonly id="url" aria-label="Invite URL"><div class="joinRow"><button class="btn-blue" id="copyLink">'+tx('링크 복사','Copy link')+'</button><button class="gold" id="shareLink">'+tx('초대하기','Share')+'</button></div></div>':'')+
     '<p class="instruction">'+tx('연결이 끝날 때까지 이 창을 열어 두세요.','Keep this window open until the connection is ready.')+'</p>')
@@ -224,7 +224,7 @@ function dailyResult(){
   store('dailySave',null)
   const tier=medal(points),title=medalNames()[tier],delta=points-(old?.best||0)
   const banner=old&&delta>0?tx('최고 기록 경신!','New personal best!'):tx('속공전 결과','Blitz results')
-  const share='World Battle · '+day+' · '+title+' · '+points+tx('점',' pts')+' · ×'+(p.best||0)+'\n'+location.origin+location.pathname+'?v=city1#daily'
+  const share='World Battle · '+day+' · '+title+' · '+points+tx('점',' pts')+' · ×'+(p.best||0)+'\n'+location.origin+location.pathname+'?v=front1#daily'
   modal('result',banner,badge(4),'<div class="endScore tier'+tier+'"><b>'+title+'</b><strong>'+points+'</strong><small>'+tx('최고점 ','Best ')+best.best+' · '+(tier===3?tx('최고 등급 달성','Top medal earned'):tx('다음 메달까지 ','Next medal in ')+(medals[tier]-points))+'</small></div>'+
     stats([[p.took,tx('점령','Captures')],[p.maxLands,tx('최대 영토','Peak lands')],[p.best||0,tx('최고 콤보','Best combo')]])+
     '<div class="draftSummary">'+g.blitz.choices.map((n,k)=>'<span>'+badge(picks[k][n][0])+picks[k][n][1+pref.lang]+'</span>').join('')+'</div>'+
@@ -434,7 +434,7 @@ function rules(pausing=false){
     [badge(5),tx('보물 쟁탈전','Relic rush'),tx('싱글 전장에서 보물은 45초마다 이동합니다. 이 모드에서 수도 방어력은 60% 더 높습니다. 35골드로 원정대 20명을 보물 도시로 보낼 수 있습니다. 누적 90초 보유하면 승리합니다. 6분이 지나면 살아 있는 진영 중 보유 시간이 가장 긴 쪽이 이깁니다.','In solo Relic rush the relic moves every 45s. Capitals gain 60% defense. Spend 35 gold to send 20 recruits directly to the relic. Hold for 90s total or lead the survivors at 6 minutes.')],
     [badge(4),tx('전술 상점','Tactics'),tx('임무 보상은 자동 지급됩니다. 전술은 대기시간 후 다시 쓸 수 있고 명성에는 계속 투자할 수 있습니다.','Mission rewards are automatic. Reuse tactics after cooldowns and reinvest in renown.')],
     [ico(0),tx('연속 점령과 돌파','Combo rush'),tx('직접 출정해 4.2초 안에 다른 칸을 점령하면 콤보가 이어집니다. 3·5·8콤보부터 제한 시간이 3.25초, 2.45초, 1.65초로 줄어듭니다. 2콤보부터 새 영토에 최대 3명이 합류합니다. 3·5·8콤보에서 골드 6·12·20개를 얻고 6초간 직접 출정하는 부대가 50% 빨라집니다. 자동 출정과 같은 칸 재점령은 콤보에 포함되지 않습니다.','Capture different tiles manually within 4.2 seconds to chain. At 3, 5 and 8 the window shrinks to 3.25, 2.45 and 1.65 seconds. Earn up to 3 extra troops per capture. At 3, 5 and 8, collect 6, 12 and 20 gold and launch 50% faster for 6 seconds. Auto moves and repeated tiles do not count.')],
-    [ico(14),tx('올인할지, 절반을 남길지','Decide how many to send'),tx('전부를 선택해도 수비병 1명은 남습니다. 집결할 도시를 누르면 수도에는 8명을 남기고 지원합니다. 자동 모드에서는 유리한 국경을 스스로 공략합니다.','All keeps one defender home. Half splits the stack. Tap a friendly city to rally. The capital keeps eight troops when reinforcing. Auto advances when the odds look good.')],
+    [ico(14),tx('올인할지, 절반을 남길지','Decide how many to send'),tx('추천 공격은 수도에 8명, 그 외에는 2~3명을 남깁니다. 직접 드래그하면 1명만 남길 수 있습니다. 집결할 도시를 누르면 수도에는 8명을 남기고 지원합니다. 자동 개척은 중립 땅만 노립니다.','Quick attacks reserve eight at home and two or three elsewhere. Drag to send all but one. Tap a friendly city to rally. Auto only claims neutral ground.')],
     [art('legends',8),tx('어떤 도시부터 차지할까요?','Choose the next town'),tx('병력 10명 이상인 궁수탑과 수도는 2칸 이내 적을 지원 사격합니다. 요새는 방어력 23%가 추가되고 금광은 골드를 생산합니다. 전장 안에서 한 대륙을 모두 점령하면 그곳의 병력 생산이 두 배가 됩니다.','Towers and capitals with 10 troops support fights up to two tiles away. Forts add 23% defense and mines earn gold. A full continent doubles its recruitment.')],
     [ico(5),tx('수도를 지키세요','Protect your capital'),tx('첫 60초는 수도 보호 시간입니다. 이후에는 수도를 잃으면 모든 땅을 빼앗깁니다. 일반전에서 60%를 점령하거나 최후까지 남으면 승리합니다. 마지막 20% 시간에는 생산과 이동이 빨라지며, 시간이 끝나면 영토가 가장 넓은 진영이 이깁니다.','Capitals are protected for 60 seconds. Losing one transfers your lands. Control 60% in classic mode, be the last faction, or lead when time runs out. The last fifth of each match speeds up growth and marches.')],
     [ico(3),tx('승자의 특전','Champion’s choice'),tx('승리하면 다음 판의 출발지를 고르거나 생산 두 배를 선택할 수 있습니다. 관전 중 다음 판에 참가할 수도 있습니다. 우승 특전은 봇 전용입니다. 친구 대전은 두 분이 재대결을 선택하면 이어집니다.','Win a round to choose your next spawn or double recruitment. Queue from spectator mode to join the next round. Perks apply to solo play. Both friends can vote to rematch in a duel.')]
@@ -1011,7 +1011,7 @@ function hud(force=false){
   $('up').classList.toggle('available',p.level.some((_,k)=>cost(p,k)<=p.coins)||powers.some(v=>canBuy(p,v)))
   button('autoB',forge(6),tx('자동 개척','Auto claim'),G.auto?'ON':'OFF',G.auto?'active':'')
   $('autoB').setAttribute('aria-pressed',String(G.auto))
-  button('sendB',forge(4),tx('출정 비율','Send'),G.half?tx('절반','Half'):tx('전부','All'),'highlight')
+  button('sendB',forge(4),tx('출정 비율','Send'),G.half?tx('절반','Half'):tx('최대','Max'),'highlight')
 }
 function frame(now){
   if(popup==='codex')previewTroop(now)
@@ -1085,7 +1085,7 @@ function setup(){
   bind('speed',()=>{pref.speed=pref.speed===1?2:pref.speed===2?4:1;hud();savePref()})
   bind('scoreboard',rankModal);bind('player',personal);bind('train',train);bind('up',upgrades)
   bind('autoB',()=>{G.auto=!G.auto;G.me.assist=G.auto;remote('auto',G.auto);G.me.next=G.t+.45;message(G.auto?tx('빈 땅만 자동으로 점령합니다','Auto claim neutral land'):tx('직접 출정을 지휘합니다.','Manual control on.'));hud();save()})
-  bind('sendB',()=>{G.half=!G.half;G.me.split=G.half;remote('half',G.half);message(G.half?tx('절반만 출정합니다.','Send half the garrison.'):tx('한 명을 남기고 모두 출정합니다.','Send all but one defender.'));hud();save()})
+  bind('sendB',()=>{G.half=!G.half;G.me.split=G.half;remote('half',G.half);message(G.half?tx('절반만 출정합니다.','Send half the garrison.'):tx('수비대를 남기고 최대한 출정합니다.','Send the most available after reserves.'));hud();save()})
   document.addEventListener('click',e=>{const b=e.target.closest('button:not(:disabled)')
     if(!b||!pref.sound||b.matches('[data-power],[data-voice],[data-buy],[data-cast],#tSound,#train,#tPlay,#strike,#stronghold'))return
     effect(b.matches('#tCodex,#tRules,#tHistory')?'book':'tap')})
