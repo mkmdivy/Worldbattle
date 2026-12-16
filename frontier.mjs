@@ -1,9 +1,4 @@
 import {makeRegion} from './engine.mjs?v=front1'
-export const traits={
- port:['항구','연결된 길의 행군 시간 −35%'],mine:['광산','초당 수입 +0.6'],hill:['고지','지원 사거리 +1'],fort:['요새','방어력 +3'],farm:['평야','모병 속도 +35%'],city:['상업 도시','초당 수입 +0.6']
-}
-export const roles=['','병영','시장','망루']
-export const names=['왕도','자유시','상단','원정대']
 export const sum=(xs,f)=>xs.reduce((a,x)=>a+f(x),0)
 export const level=t=>1+t.up[0]+t.up[1]+t.up[2]
 export const newTile=(id,cell)=>({id,p:-1,n:cell.spec==='fort'?9:5+(id%3),up:[0,0,0],job:0,clock:0,fire:0,artisan:0,trait:({125:'city',127:'hill',107:'farm',106:'mine',126:'fort'})[id]||({mine:'mine',range:'hill',fort:'fort'})[cell.spec]||(cell.nb.length<=3?'port':cell.ground===2?'hill':'farm')})
@@ -72,7 +67,7 @@ export class Front{
  routes(t,p){
   const paths=[[t.id]],seen=new Set([t.id]),out=[],range=this.stat(t).range
   for(const path of paths){
-   if(path.length>range)continue
+   if(path.length>range&&(!this.tiles[path.at(-1)].state||!this.traversable(this.tiles[path.at(-1)],p)))continue
    for(const j of this.map.nb[path.at(-1)])if(!seen.has(j)){
     seen.add(j);const dest=this.tiles[j],r=[...path,j]
     if(dest.p!==p.id)out.push(r)
@@ -90,7 +85,7 @@ export class Front{
  }
  free(t){return Math.max(0,Math.floor(t.n)-(this.capital(t)?6:2))}
  aim(i,p=this.me){
-  if(!p?.alive||this.s.phase==='end'||!this.sources(i,p).length)return false
+  if(!p?.alive||this.s.phase==='end'||!this.sources(i,p).length||this.capital(this.tiles[i])&&this.s.time<60)return false
   p.target=i;p.next=0
   if(!p.id&&['aim','choice'].includes(this.s.phase))this.s.phase='play'
   return true
@@ -112,9 +107,11 @@ export class Front{
  }
  order(p){
   const own=this.owned(p)
+  if(p.id&&this.s.time<12)return
   if(p.id)this.bot(p,own)
   if(p.target==null&&!p.auto)return
-  let limit=Math.min(7,1+Math.floor(own.length/4))
+  if(p.target!=null&&!this.sources(p.target,p).length)p.target=null
+  let limit=Math.min(4,1+Math.floor(own.length/9))
   const incoming=new Map()
   for(const m of this.s.army)if(m.p===p.id)incoming.set(m.path.at(-1),(incoming.get(m.path.at(-1))||0)+m.n)
   for(const t of own.sort((a,b)=>this.free(b)-this.free(a))){
@@ -123,6 +120,7 @@ export class Front{
    if(free<3)continue
    const paths=this.routes(t,p).filter(r=>{
     const d=this.tiles[r.at(-1)],need=this.defend(d)
+    if(d.p>=0&&this.capital(d)&&this.s.time<60)return false
     if(!this.available(r,p)||(incoming.get(d.id)||0)>need)return false
     if(d.id===p.target)return true
     if(!p.auto||p.target!=null)return false
@@ -131,11 +129,11 @@ export class Front{
    const path=this.choose(p,paths,t)
    if(!path)continue
    const id=path.at(-1),d=this.tiles[id]
-   const n=Math.min(free,Math.max(5,this.defend(d)+3))
+   const n=Math.min(free,Math.max(5,this.defend(d)+3)+(p.study?.[8]===1?10:0))
    t.n-=n;limit--;incoming.set(id,(incoming.get(id)||0)+n)
    this.s.army.push({p:p.id,n,path,age:0,duration:this.duration(path)})
   }
-  p.next=this.s.time+(p.target!=null?4:6)
+  p.next=this.s.time+(p.target!=null?5:10)
  }
  bot(p,own){
   if(p.target!=null&&!this.sources(p.target,p).length)p.target=null
@@ -152,11 +150,12 @@ export class Front{
   t.p=p.id;t.n=Math.min(left,this.stat(t).cap);t.fire=0;t.clock=0;p.captures++;p.gold+=9
   if(p.target===t.id)p.target=null
   this.events.push(['take',t.id,p.id])
-  if(!p.id||old?.id===0)this.log(this.city(t.id)+' · '+this.city(p.home)+' 점령')
+  if(!p.id||old?.id===0)this.log(['take',t.id,p.home])
   if(cap){
    old.alive=false
    for(const v of this.owned(old))v.p=p.id
-   this.log(this.city(old.home)+' 함락')
+   this.log(['fall',old.home,p.home])
+   p.relics=[...new Set([...(p.relics||[]),...(old.relics||[])])];old.relics=[]
   }
   this.check(p)
   if(this.s.phase!=='end'&&!p.id&&p.captures===1)this.s.phase='choice'
@@ -186,7 +185,15 @@ export class Front{
    if(b.shot&&t.fire<=0&&s.army.length){
     const d=distances(this.map,t.id)
     const m=s.army.find(a=>a.p!==p.id&&a.n>0&&this.tiles[a.path.at(-1)].p===p.id&&d[a.path.at(-1)]<=b.range)
-    if(m){m.n-=b.shot;t.fire=4;this.events.push(['shot',t.id,m.path.at(-1)])}
+    if(m){m.n-=b.shot;t.fire=p.study?.[5]===0?2:4;this.events.push(['shot',t.id,m.path.at(-1)])}
+    else{
+     const march=s.army.find(a=>a.p===p.id&&a.n>0&&this.tiles[a.path.at(-1)].p!==p.id&&d[a.path.at(-1)]<=b.range)
+     if(march){
+      const target=this.tiles[march.path.at(-1)]
+      target.n=Math.max(0,target.n-b.shot);t.fire=p.study?.[5]===0?2:4
+      this.events.push(['shot',t.id,target.id])
+     }
+    }
    }
   }
   for(const p of this.ps)if(p.alive&&s.time>=p.next){
