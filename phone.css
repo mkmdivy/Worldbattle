@@ -94,3 +94,7 @@
  #match #action #fireNow:not(:disabled):active{transform:scale(.92);background:#fff4af}
 }
 @media(max-width:360px){#action #fireNow{width:63px}#action #act{font-size:11px}}
+@media(max-width:760px),(max-height:540px) and (max-width:1024px),(pointer:coarse) and (max-width:1024px){
+ #match #note.jump{pointer-events:auto;min-height:42px;border-color:#efc56f;bottom:4px}
+ #match.open #note.jump{bottom:auto}
+}

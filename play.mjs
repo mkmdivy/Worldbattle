@@ -77,7 +77,7 @@ function aim(i){
  }
  if(game.s.phase==='end')return
  if(compact.matches&&game.s.phase==='learn'&&game.tiles[i].p!==0)return
- selected=i;msg=''
+ selected=i;msg='';expiry=0;alertCity=null
  expanded=game.tiles[i].p===0
  const s=game.s
  if(!paused&&!dlg.open&&game.strike(i)){
@@ -94,7 +94,11 @@ function aim(i){
  hud()
 }
 $('fireNow').onclick=()=>aim(selected)
-let expiryLoss=0
+let expiryLoss=0,alertCity=null
+$('note').onclick=()=>{
+ if(!compact.matches||staging||alertCity==null||game.s.phase!=='play')return
+ selected=alertCity;expanded=false;map.center(selected);expiry=0;alertCity=null;hud()
+}
 let slot=get('game')
 const portrait=(canvas,k,team,stage,big=false)=>{
  const icon=render(k,team,stage,big)
@@ -136,7 +140,7 @@ $('showcase').onpointerdown=e=>drag=e.clientX
 $('showcase').onpointerup=e=>{if(drag!=null&&Math.abs(e.clientX-drag)>35){swiped=performance.now();change(e.clientX>drag?-1:1)}drag=null}
 $('showcase').addEventListener('click',e=>{if(swiped&&performance.now()-swiped<350)e.stopPropagation()},true)
 $('hero').tabIndex=-1
-function message(text){msg=text;expiry=performance.now()+2300}
+function message(text,id=null){alertCity=id;msg=text;expiry=performance.now()+2300}
 function modal(title,text,button,action){
  $('dialogBody').innerHTML='<h2>'+title+'</h2>'+text+(button?'<button class="gold" id="confirm">'+button+'</button>':'')
  if(button)$('confirm').onclick=()=>{dlg.close();action()}
@@ -169,7 +173,7 @@ function begin(state,draft=false){
  $('lobby').hidden=!draft;$('match').hidden=false
  map.w=$('board').clientWidth;map.h=$('board').clientHeight
  selected=strongest(0);map.center(selected);map.sparks=[]
- last=elapsed=expiryLoss=0;speed=1;paused=false;msg='';stamp='';hud();document.querySelector('footer').scrollTop=0;save()
+ last=elapsed=expiryLoss=expiry=0;alertCity=null;speed=1;paused=false;msg='';stamp='';hud();document.querySelector('footer').scrollTop=0;save()
 }
 function strongest(p){return game.groups[p].slice().sort((a,b)=>Number(b.home)-Number(a.home)||b.level-a.level||b.hp-a.hp)[0]?.id??game.ps[p].home}
 $('start').onclick=()=>slot?modal(tr('New conquest','새 게임'),'<p>'+tr('Replace your saved game in ','기존 저장 게임 교체 · ')+city(slot.players[0].home)+'?</p>',tr('Start over','새로 시작'),()=>begin()):begin()
@@ -242,10 +246,20 @@ function phoneHud(t,mine,over,learn,ready){
  if(!staging&&!over&&!learn&&!paused&&game.s.time>6&&performance.now()>expiry){
   const threat=game.s.shots.find(h=>h.p!==0&&game.tiles[h.b].p===0&&h.born<=game.s.turn)
   if(threat){
-   message(city(threat.b)+tr(' under fire',' 공격받는 중'))
+   message(city(threat.b)+tr(' under fire ›',' 공격받는 중 ›'),threat.b)
    $('note').textContent=msg
   }
  }
+ const note=$('note')
+ if(staging||over||paused||learn||performance.now()>=expiry)alertCity=null
+ if(!staging&&!over&&!learn&&!paused&&mine&&!expanded&&!note.textContent&&!game.range(t).length){
+  const next=fronts()[0]
+  if(next){
+   alertCity=next.id
+   note.textContent=tr('Front line · ','전선 보기 · ')+city(next.id)+' ›'
+  }
+ }
+ note.classList.toggle('jump',alertCity!=null&&!!note.textContent)
  $('tech').textContent=tr('Perks','특성')
  if(mine&&!over){
   const d=stats(t)
@@ -364,8 +378,8 @@ function loop(now){
    loop.update=0
    if(harm&&i===selected)expanded=false
    if(!p&&game.s.phase==='learn'){expanded=true;$('match').classList.remove('fold');selected=game.ps[0].home;map.center(selected)}
-   if(!p&&game.s.time>expiryLoss)message(city(i)+tr(' claimed',' 점령'))
-   if(n===0){expiryLoss=game.s.time+2;message(city(i)+tr(' lost',' 상실'))}
+   if(!p&&game.s.time>expiryLoss)message(city(i)+tr(' claimed',' 점령'),i)
+   if(n===0){expiryLoss=game.s.time+2;message(city(i)+tr(' lost',' 상실'),i)}
    save()
   }
  }
