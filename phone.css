@@ -82,3 +82,15 @@
  #match.open #paths button{min-height:58px}
  #match.open #continue{height:36px}
 }
+@media(max-width:760px),(max-height:540px) and (max-width:1024px),(pointer:coarse) and (max-width:1024px){
+ #action #fireNow{width:78px;padding:0 3px}
+ #action #act{padding:0 7px;font-size:13px}
+ #match.open #numbers{color:#dce7f1}
+ #match:not(.draft) #inspect small{font-variant-numeric:tabular-nums}
+ #match #ammo.ready{transform:scale(1.09)}
+ #match footer{overscroll-behavior:contain}
+ #match #board{touch-action:none}
+ #match #expand{min-width:72px}
+ #match #action #fireNow:not(:disabled):active{transform:scale(.92);background:#fff4af}
+}
+@media(max-width:360px){#action #fireNow{width:63px}#action #act{font-size:11px}}

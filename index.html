@@ -3,9 +3,9 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#09182e"><title>Tower Atlas</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230d2240' rx='6'/%3E%3Cpath fill='%23ffcb4e' d='M4 8h4v4h5V7h6v5h5V8h4v8h-2v8H6v-8H4Z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="realm.css?v=5"></head><body>
+<link rel="stylesheet" href="realm.css?v=5"><link rel="stylesheet" href="phone.css?v=6.1"></head><body>
 <div id="loading">Tower Atlas</div><div id="match" hidden>
-<header><span id="science"></span><span id="power"></span><button id="back" class="round">☰</button><strong id="bank"></strong><small id="gain"></small><b id="score"></b><button id="reports"></button><div id="overview"></div><button class="round" id="speed">1×</button><button class="round" id="pause">II</button></header>
+<header><b id="mark">Tower Atlas</b><button id="options" aria-label="Menu">☰</button><span id="science"></span><span id="power"></span><button id="back" class="round">☰</button><strong id="bank"></strong><small id="gain"></small><b id="score"></b><button id="reports"></button><div id="overview"></div><button class="round" id="speed">1×</button><button class="round" id="pause">II</button></header>
 <div id="field"><canvas id="board"></canvas><div id="ranking"></div><div id="note"></div>
 <div id="nav"><button id="more">+</button><button id="less">−</button><button id="home">⌂</button><button id="all">◎</button></div>
 <button id="front" hidden></button><div id="ammo"></div><div id="order"><button id="orderLabel"></button><button id="go"><svg viewBox="0 0 64 64"><path d="M7 29L36 29L21 12L57 32L21 52L36 35L7 35Z" fill="#cdf2ff" stroke="#fff"/></svg></button></div></div>
@@ -25,11 +25,15 @@
 <button id="resume" hidden></button>
 </div></div>
 <div id="panel">
+<button id="base" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 11L12 3L22 11M5 9V21H10V14H14V21H19V9"/></svg></button>
+<button id="world" aria-label="World"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12H21"/></svg></button>
+<button id="inspect"><strong></strong><small></small></button>
+<button id="expand"></button>
 <canvas id="portrait"></canvas><div id="desc"><button id="forge" hidden></button><div id="owner"></div><h2 id="name"></h2><div id="numbers"></div></div>
 <button id="tech"></button><div id="paths"><button></button><button></button><button></button></div><div id="action"><button id="fireNow" class="gold"></button><button class="gold" id="act"></button><small id="preview"></small></div>
 <div id="studies"><button></button><button></button></div></div><button id="continue" hidden></button></footer>
 </div>
 <div id="prefs"><button class="round" id="sound"><svg viewBox="0 0 24 24" width="21" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="waves"/></svg></button><button class="round" id="language">한</button><button class="round" id="help">?</button></div>
 <dialog><button class="round" id="close">×</button><div id="dialogBody"></div></dialog>
-<script type="module" src="play.mjs?release=5"></script>
+<script type="module" src="play.mjs?release=6"></script>
 </body></html>

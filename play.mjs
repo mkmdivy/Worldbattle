@@ -1,11 +1,13 @@
 import {sound,unlock} from './sfx.mjs?v=5'
 import {forks,choice,Siege,stats,STEP,origins,cost} from './siege.mjs?v=5'
 import {render,palette} from './citadels.mjs?v=5'
-import {district,houses,paint,Globe,landPath} from './globe.mjs?v=5'
+import {district,houses,paint,Globe,landPath} from './globe.mjs?v=6'
 const $=id=>document.getElementById(id)
 const store=(key,data)=>{try{localStorage.setItem('ta1:'+key,JSON.stringify(data))}catch{}}
 const get=key=>{try{return JSON.parse(localStorage.getItem('ta1:'+key))}catch{return null}}
 const language=get('language')
+const compact=matchMedia('(max-width: 760px), (max-height: 540px) and (max-width: 1024px), (pointer:coarse) and (max-width:1024px)')
+let expanded=false
 let staging=true
 let lang=language===1?1:0,kind=0,game=null,selected=0,speed=1,paused=false,elapsed=0,last=0,stamp='',msg='',expiry=0
 const tr=(a,b)=>lang?b:a
@@ -43,7 +45,7 @@ const paths=[...$('paths').children]
 const icons=['M2 19L16 5M8 21L21 8M9 5h7v7M14 8h7v7','M12 1v6m0 10v6M1 12h6m10 0h6M12 3a9 9 0 1 0 .1 0M12 10v4','M12 2L3 6v5q1 7 9 11 8-4 9-11V6Z M12 7v9M8 11h8']
 paths.forEach((b,j)=>{
  b.innerHTML='<strong><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="'+icons[j]+'"/></svg><span></span></strong><small></small><b></b>'
- b.onclick=()=>{if(game.promote(selected,0,j)){buzz(20);save();hud();forge()}}
+ b.onclick=()=>{if(game.promote(selected,0,j)){expanded=false;buzz(20);save();hud();forge()}}
 })
 function skills(t,gold){
  // Preview the next purchase on each path.
@@ -74,13 +76,21 @@ function aim(i){
   return
  }
  if(game.s.phase==='end')return
+ if(compact.matches&&game.s.phase==='learn'&&game.tiles[i].p!==0)return
  selected=i;msg=''
+ expanded=game.tiles[i].p===0
  const s=game.s
  if(!paused&&!dlg.open&&game.strike(i)){
   const perfect=s.shots.at(-1).perfect
   fx(perfect?'perfect':'strike');buzz(perfect?28:12)
   map.sparks.push({type:'tap',i,p:0,born:performance.now(),text:''})
- }else fx('tap')
+ }else{
+  fx('tap')
+  if(game.tiles[i].p!==0&&!paused){
+   const reason=game.tiles[i].ward>0?tr('Shielded','보호 중'):!game.sources(i).length?tr('Out of range','사거리 밖'):tr('Reloading','충전 중')
+   map.sparks.push({type:'wait',i,p:0,born:performance.now(),text:reason})
+  }
+ }
  hud()
 }
 $('fireNow').onclick=()=>aim(selected)
@@ -98,7 +108,7 @@ function updateLobby(){
  $('kicker').textContent=tr('Choose your tower','시작 타워 선택')
  $('className').textContent=title(kind);$('benefit').textContent=perks[kind][lang]
  const origin=Number($('starts').value||'99')
- $('starts').innerHTML=origins.map(i=>'<option value="'+i+'">'+tr('Start in ','시작 도시 · ')+city(i)+'</option>').join('')
+ $('starts').innerHTML=origins.map(i=>'<option value="'+i+'">'+(compact.matches?'':tr('Start in ','시작 도시 · '))+city(i)+'</option>').join('')
  $('starts').value=origin
  $('dots').innerHTML=[0,1,2].map(k=>'<i class="'+(k===kind?'on':'')+'"></i>').join('')
  for(const [id,k] of [['hero',kind],['left',(kind+2)%3],['right',(kind+1)%3]]){
@@ -148,7 +158,7 @@ function prepare(){
 }
 $('starts').onchange=prepare
 function begin(state,draft=false){
- staging=draft
+ staging=draft;expanded=false
  document.querySelector('footer').scrollTop=0
  $('match').classList.toggle('draft',draft)
  $('match').classList.remove('fold')
@@ -170,7 +180,7 @@ function fronts(){
  return game.groups[0].filter(t=>game.range(t).length).sort((a,b)=>a.hp-b.hp||a.id-b.id)
 }
 $('front').onclick=()=>{
- const active=fronts();if(!active.length)return
+ const active=fronts();if(!active.length){$('home').click();return}
  const i=active.findIndex(t=>t.id===selected)
  const next=active[(i+1)%active.length]
  selected=next.id;map.center(selected);hud()
@@ -180,12 +190,79 @@ $('all').onclick=()=>map.overview()
 $('home').onclick=()=>{selected=strongest(0);map.center(selected);hud()}
 $('speed').onclick=()=>{speed=speed===1?2:speed===2?.5:1;hud()}
 $('pause').onclick=()=>{paused=!paused;hud()}
-$('continue').onclick=()=>{game.resume();hud();save()}
+$('continue').onclick=()=>{expanded=false;game.resume();hud();save()}
 $('act').onclick=()=>{
  if(game.s.phase==='end'){leave();return}
  const t=game.tiles[selected]
  if(t.p!==0)game.focus(t.id)
  save();hud()
+}
+function phoneMenu(){
+ const actions=[['language',tr('한국어','English')],['sound',$('sound').getAttribute('aria-label')],['help',tr('How to play','게임 방법')]]
+ if(!staging){
+  actions.push(['reports',tr('Standings','순위')])
+  if(game.s.phase==='play')actions.push(['front',tr('Next front','다음 전선')])
+  actions.push(['back',tr('Save & exit','저장 후 나가기')])
+ }
+ modal(tr('Menu','메뉴'),'<div id="settings">'+actions.map(([id,label])=>'<button data-for="'+id+'">'+label+'</button>').join('')+'</div>')
+ for(const btn of $('settings').children)btn.onclick=()=>{
+  const id=btn.dataset.for
+  dlg.close()
+  if(id==='back'){leave();return}
+  if(id==='front'){expanded=false}
+  $(id).click()
+  if(id==='sound')phoneMenu()
+ }
+}
+$('options').onclick=phoneMenu
+$('base').onclick=()=>{expanded=false;$('home').click()}
+$('world').onclick=()=>{expanded=false;if(map.whole)$('home').click();else $('all').click();hud()}
+$('inspect').onclick=()=>{map.center(selected);if(game.tiles[selected].p===0)expanded=!expanded;hud()}
+$('expand').onclick=()=>{if(choice(game.tiles[selected])&&!expanded){forge();return}expanded=!expanded;hud()}
+compact.onchange=()=>{expanded=false;$('match').classList.remove('fold');if(game){updateLobby();hud()}}
+function phoneHud(t,mine,over,learn,ready){
+ const root=$('match')
+ root.classList.toggle('open',expanded&&mine&&!over&&!staging)
+ root.classList.toggle('ours',mine)
+ root.classList.toggle('ended',over)
+ root.classList.toggle('tutorial',learn)
+ $('options').setAttribute('aria-label',tr('Menu','메뉴'))
+ $('base').setAttribute('aria-label',tr('Capital','본진'))
+ $('world').setAttribute('aria-label',tr('World map','세계지도'))
+ $('inspect').querySelector('strong').textContent=over?$('name').textContent:city(t.id)+(mine?' · Lv.'+t.level:'')
+ $('inspect').querySelector('small').textContent=over?$('numbers').textContent:'♥ '+t.hp+'/'+game.max(t)+(mine?'   ⚔ '+stats(t).attack:'')
+ $('expand').textContent=expanded?tr('Close','닫기'):choice(t)?tr('Pick perk','특성 선택'):tr('Upgrade','강화')
+ $('expand').setAttribute('aria-expanded',expanded)
+ $('ammo').textContent=(ready?'×2 ':'')+'●'.repeat(game.s.ammo)+'○'.repeat(3-game.s.ammo)
+ if(learn){
+  const first=game.groups[0].find(u=>!u.home)
+  $('note').textContent=first?city(first.id)+tr(' captured!',' 점령 성공!'):tr('First capture!','첫 점령!')
+ }
+ if(learn)$('continue').textContent=tr('Keep playing','그대로 계속')
+ if(!staging&&!over&&!learn&&!paused&&game.s.time>6&&performance.now()>expiry){
+  const threat=game.s.shots.find(h=>h.p!==0&&game.tiles[h.b].p===0&&h.born<=game.s.turn)
+  if(threat){
+   message(city(threat.b)+tr(' under fire',' 공격받는 중'))
+   $('note').textContent=msg
+  }
+ }
+ $('tech').textContent=tr('Perks','특성')
+ if(mine&&!over){
+  const d=stats(t)
+  $('numbers').textContent=tr('Reach ','사거리 ')+d.range+' · '+d.delay.toFixed(1)+tr('s','초')+(t.mod?' · '+mods[t.mod][lang]:'')
+ }
+ if(!mine&&!over&&game.s.ammo===0)$('fireNow').textContent=(game.s.reload/10).toFixed(1)+tr('s','초')
+ $('base').disabled=$('world').disabled=learn
+ if(learn&&!mine){selected=strongest(0);expanded=true}
+ if(!staging&&!learn&&!paused&&game.s.time<6&&!game.ps[0].taken){
+  $('note').textContent=ready?tr('Tap again for ×2','지금 한 번 더 누르면 ×2'):game.s.ammo<3?'':tr('Auto fire · Tap to shoot','자동 공격 중 · 도시를 눌러 추가 사격')
+ }
+ if(!over&&!mine&&!game.sources(selected).length)$('act').textContent=tr('Out of range','사거리 밖')
+ if(!over&&!mine&&paused)$('fireNow').textContent=tr('Paused','일시정지')
+ if(staging){
+  $('start').textContent=slot?tr('New','새 게임'):tr('Play','시작')
+  $('resume').textContent=tr('Continue','이어서')
+ }
 }
 function hud(){
  const g=game,s=g.s,over=s.phase==='end',learn=s.phase==='learn',t=g.tiles[selected],me=g.ps[0],mine=t.p===0
@@ -248,19 +325,20 @@ function hud(){
  $('note').textContent=staging?'':learn?tr('First capture! Choose an upgrade.','첫 점령! 연구를 고르세요.'):paused?tr('Paused','일시정지'):performance.now()<expiry?msg:s.time<8&&!me.taken?tr('Tap a nearby city to fire. Tap on impact for ×2.','주변 도시를 누르세요. 맞자마자 또 누르면 ×2'):s.focus!=null?tr('Target · ','목표 · ')+city(s.focus):''
  const seconds=Math.max(0,600-Math.floor(s.time))
  $('field').classList.toggle('distant',map.z<4.4)
- $('overview').textContent=(map.z<4.4?tr('World · tap to zoom  ','세계지도 · 눌러서 확대  '):'')+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+ $('overview').textContent=(map.z<4.4&&!compact.matches?tr('World · tap to zoom  ','세계지도 · 눌러서 확대  '):'')+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
  if(over){
   $('owner').textContent=tr('Game over','게임 종료');$('name').textContent=s.winner===0?tr('Victory','승리'):tr('Defeat','패배')
   $('numbers').textContent=tr('Captured ','누적 점령 ')+me.taken
   $('act').disabled=false;$('act').textContent=tr('Play again','다시 하기')
   $('preview').textContent=city(g.ps[s.winner].home)+tr(' wins',' 승리');$('note').textContent=''
  }
+ if(compact.matches)phoneHud(t,mine,over,learn,ready)
 }
-window.onpagehide=save;document.onvisibilitychange=()=>{if(document.hidden&&game){save();if(game.s.phase==='play')paused=true}}
+window.onpagehide=save;document.onvisibilitychange=()=>{if(document.hidden&&game){save();if(!staging&&game.s.phase==='play')paused=true}}
 function loop(now){
  requestAnimationFrame(loop)
  if(!game||document.hidden)return
- if(staging&&now<(loop.draftFrame||0))return
+ if((staging||dlg.open||paused||game.s.phase!=='play')&&now<(loop.draftFrame||0)){last=now;return}
  loop.draftFrame=now+50
  const dt=last?Math.min(.5,(now-last)/1000):0;last=now
  if(!staging&&!paused&&!dlg.open&&game.s.phase==='play'){
@@ -269,6 +347,7 @@ function loop(now){
  }
  for(const [type,i,p,n,extra] of game.events.splice(0)){
   if(type==='fire'){sound(n,audible,extra);continue}
+  if(type==='hit'&&(extra||!p||game.tiles[i].p===0))loop.update=0
   if(type==='hit'&&extra){
    loop.update=0
    buzz(extra===2?32:14)
@@ -278,9 +357,13 @@ function loop(now){
   else if(type==='take'&&n===0)fx('loss')
   else if(type==='hit'&&!game.tiles[i].p)fx('hit')
   let text=type==='take'?'+'+extra+' ◆':type==='up'?'Lv.'+game.tiles[i].level:(extra===2?'×2  ':'')+'−'+n
-  map.sparks.push({i,p,born:now,text,type,manual:type==="hit"&&extra})
+  const harm=p!==0&&(type==='take'?n===0:type==='hit'&&game.tiles[i].p===0)
+  if(type==='take'&&(harm||!p))text=harm?tr('Lost','함락'):tr('Captured ','점령 ')+text
+  map.sparks.push({i,p,born:now,text,type,harm,manual:type==="hit"&&extra})
   if(type==='take'){
-   if(!p&&game.s.phase==='learn'){$('match').classList.remove('fold');selected=game.ps[0].home;map.center(selected)}
+   loop.update=0
+   if(harm&&i===selected)expanded=false
+   if(!p&&game.s.phase==='learn'){expanded=true;$('match').classList.remove('fold');selected=game.ps[0].home;map.center(selected)}
    if(!p&&game.s.time>expiryLoss)message(city(i)+tr(' claimed',' 점령'))
    if(n===0){expiryLoss=game.s.time+2;message(city(i)+tr(' lost',' 상실'))}
    save()
