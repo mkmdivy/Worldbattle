@@ -1,11 +1,12 @@
-import {sound,unlock} from './sfx.mjs?v=4'
-import {choice,Siege,stats,STEP,origins,cost} from './siege.mjs?v=4'
-import {render,palette} from './citadels.mjs?v=4'
-import {houses,paint,Globe,landPath} from './globe.mjs?v=4'
+import {sound,unlock} from './sfx.mjs?v=5'
+import {forks,choice,Siege,stats,STEP,origins,cost} from './siege.mjs?v=5'
+import {render,palette} from './citadels.mjs?v=5'
+import {district,houses,paint,Globe,landPath} from './globe.mjs?v=5'
 const $=id=>document.getElementById(id)
 const store=(key,data)=>{try{localStorage.setItem('ta1:'+key,JSON.stringify(data))}catch{}}
 const get=key=>{try{return JSON.parse(localStorage.getItem('ta1:'+key))}catch{return null}}
 const language=get('language')
+let staging=true
 let lang=language===1?1:0,kind=0,game=null,selected=0,speed=1,paused=false,elapsed=0,last=0,stamp='',msg='',expiry=0
 const tr=(a,b)=>lang?b:a
 let audible=get('audio')!==false
@@ -62,12 +63,17 @@ function skills(t,gold){
 }
 const names=[['Skyspire','첨탑'],['Prism','수정탑'],['Bastion','성채']]
 const perks=[['Quick volleys · One target','빠른 연사 · 단일 공격'],['Twin beams · Two targets','두 갈래 광선 · 동시 공격'],['Heavy hits · Thick walls','강한 한 방 · 높은 체력']]
-const dlg=document.querySelector('dialog'),save=()=>{if(game)store('game',game.s.phase==='end'?null:game.s)}
+const dlg=document.querySelector('dialog'),save=()=>{if(game&&!staging)store('game',game.s.phase==='end'?null:game.s)}
 const getData=async name=>{const r=await fetch(name+'.json');if(!r.ok)throw Error(name);return r.json()}
 const [places,coast]=await Promise.all([getData('places'),getData('coast')]).catch(e=>{$('start').textContent='Reload / 새로고침';$('start').disabled=false;$('start').onclick=()=>location.reload();throw e})
 const land=landPath(coast),city=i=>places[i][lang],title=k=>names[k][lang]
 const map=new Globe($('board'),places,land,aim)
 function aim(i){
+ if(staging){
+  if(origins.includes(i)){$('starts').value=i;prepare()}
+  return
+ }
+ if(game.s.phase==='end')return
  selected=i;msg=''
  const s=game.s
  if(!paused&&!dlg.open&&game.strike(i)){
@@ -91,15 +97,16 @@ function updateLobby(){
  $('language').textContent=tr('한','EN')
  $('kicker').textContent=tr('Choose your tower','시작 타워 선택')
  $('className').textContent=title(kind);$('benefit').textContent=perks[kind][lang]
- const origin=Number($('starts').value||0)
+ const origin=Number($('starts').value||'99')
  $('starts').innerHTML=origins.map(i=>'<option value="'+i+'">'+tr('Start in ','시작 도시 · ')+city(i)+'</option>').join('')
  $('starts').value=origin
  $('dots').innerHTML=[0,1,2].map(k=>'<i class="'+(k===kind?'on':'')+'"></i>').join('')
  for(const [id,k] of [['hero',kind],['left',(kind+2)%3],['right',(kind+1)%3]]){
   const button=$(id)
-  portrait(button.querySelector('canvas'),k,[0,4,1][k],3,true)
+  const cv=button.querySelector('canvas');cv.width=cv.height=190
+  district(cv.getContext('2d'),k,95,148,190)
   button.setAttribute('aria-label',title(k))
-  if(id!=='hero')button.querySelector('span').textContent=title(k)
+  button.querySelector('span').textContent=title(k)
  }
  $('start').textContent=slot?tr('New conquest','새 게임'):tr('Start conquest','정복 시작')
  $('start').disabled=false
@@ -109,7 +116,7 @@ function updateLobby(){
  for(const [id,en,ko] of [['prev','Previous tower','이전 타워'],['next','Next tower','다음 타워'],['back','Menu','메뉴'],['help','Rules','도움말'],['more','Zoom in','확대'],['less','Zoom out','축소'],['all','World','세계지도'],['home','Home tower','본진'],['close','Close','닫기']])$(id).setAttribute('aria-label',tr(en,ko))
 }
 function change(n){
- kind=(kind+n+3)%3;fx(kind);updateLobby()
+ kind=(kind+n+3)%3;fx(kind);updateLobby();prepare()
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('hero').animate([{transform:'scale(.83)',opacity:.45},{transform:'scale(1)',opacity:1}],{duration:270,easing:'ease-out'})
 }
 $('prev').onclick=$('left').onclick=()=>change(-1)
@@ -130,25 +137,34 @@ $('language').onclick=()=>{lang=1-lang;store('language',lang);updateLobby();msg=
 $('help').onclick=()=>modal(tr('How to play','게임 방법'),[
  tr('Six rivals start with one tower each. Your towers attack nearby targets on their own. A captured site immediately becomes a new tower of your type.','여섯 진영이 타워 한 채씩으로 시작합니다. 주변을 자동으로 공격하고 점령한 자리에 같은 종류의 타워를 세웁니다.'),
  tr('Tap a target to fire. You have three shots. Tap again within half a second of impact for double damage. Each shot takes two seconds to recharge. Pick a permanent perk at levels 2 and 4.','목표를 누르면 한 발씩 나갑니다. 적중 후 0.5초 안에 다시 쏘면 피해가 두 배입니다. 최대 3발, 2초마다 한 발 충전됩니다. 2레벨과 4레벨에 특성을 선택하세요.'),
- tr('Choose an enemy or a grey tower, then press Focus. Only towers in reach will follow the order. The gold lines show who can attack.','적이나 회색 타워를 고르고 집중 공격을 누르세요. 사거리 안의 아군만 합류합니다. 금색 선은 공격 가능한 경로입니다.'),
+ tr('Choose an enemy or neutral city, then press Focus. Only towers in reach will follow the order. The gold lines show who can attack.','적이나 중립 도시를 고르고 집중 공격을 누르세요. 사거리 안의 아군만 합류합니다. 금색 선은 공격 가능한 경로입니다.'),
  tr('Each tower has three paths with four ranks each. The first boosts damage and adds double shots, extra beams or blasts that hit shared neighbors. Range also speeds up fire. Ramparts restore health every second. All capital upgrades extend reach through friendly land.','세 갈래를 각각 4단계까지 강화할 수 있습니다. 공격 강화는 위력과 함께 연속 사격, 광선 분열, 공통 사거리 안의 인접 지역 폭발 중 하나를 키웁니다. 사거리를 늘리면 발사도 빨라집니다. 성벽은 매초 체력을 회복합니다. 본진은 어떤 강화든 아군 땅을 거쳐 한 칸 더 멀리 공격합니다.'),
  tr('Hold 42 towers, eliminate the other houses, or lead after 10 minutes. Ties go to most captures, then starting order. Losing your last tower ends your run.','42곳 확보, 상대 전멸 또는 10분 뒤 최다 보유 시 승리합니다. 동률이면 누적 점령 수와 시작 순서로 결정합니다. 마지막 타워를 잃으면 패배합니다.'),
  tr('Drag to explore. Pinch or scroll to zoom. Tap ◎ for the world and ⌂ for your strongest surviving tower.','드래그로 이동하고 두 손가락이나 휠로 확대합니다. ◎ 세계지도 · ⌂ 가장 강한 아군 타워')
  ].map(s=>'<p>'+s+'</p>').join('')+'<a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth ↗</a>')
-function begin(state){
+function prepare(){
+ if(!staging)return
+ begin(null,true)
+}
+$('starts').onchange=prepare
+function begin(state,draft=false){
+ staging=draft
+ document.querySelector('footer').scrollTop=0
+ $('match').classList.toggle('draft',draft)
+ $('match').classList.remove('fold')
  game=new Siege(places,Number($('starts').value),kind,state)
  houses[0]=[0,4,1][game.ps[0].kind]
  const rest=[1,4,0,2,3,5].filter(n=>n!==houses[0])
  rest.forEach((v,i)=>houses[i+1]=v)
- $('lobby').hidden=true;$('match').hidden=false
+ $('lobby').hidden=!draft;$('match').hidden=false
  map.w=$('board').clientWidth;map.h=$('board').clientHeight
  selected=strongest(0);map.center(selected);map.sparks=[]
- last=elapsed=expiryLoss=0;speed=1;paused=false;msg='';stamp='';hud();save()
+ last=elapsed=expiryLoss=0;speed=1;paused=false;msg='';stamp='';hud();document.querySelector('footer').scrollTop=0;save()
 }
 function strongest(p){return game.groups[p].slice().sort((a,b)=>Number(b.home)-Number(a.home)||b.level-a.level||b.hp-a.hp)[0]?.id??game.ps[p].home}
 $('start').onclick=()=>slot?modal(tr('New conquest','새 게임'),'<p>'+tr('Replace your saved game in ','기존 저장 게임 교체 · ')+city(slot.players[0].home)+'?</p>',tr('Start over','새로 시작'),()=>begin()):begin()
 $('resume').onclick=()=>begin(slot)
-function leave(){save();slot=get('game');game=null;$('match').hidden=true;$('lobby').hidden=false;updateLobby()}
+function leave(){save();slot=get('game');staging=true;updateLobby();prepare()}
 $('back').onclick=()=>modal(tr('Conquest','영토전'),'<p>'+tr('Your game is saved on this device.','현재 게임은 이 기기에 저장됩니다.')+'</p>',tr('Tower selection','타워 선택 화면'),leave)
 function fronts(){
  return game.groups[0].filter(t=>game.range(t).length).sort((a,b)=>a.hp-b.hp||a.id-b.id)
@@ -174,6 +190,15 @@ $('act').onclick=()=>{
 function hud(){
  const g=game,s=g.s,over=s.phase==='end',learn=s.phase==='learn',t=g.tiles[selected],me=g.ps[0],mine=t.p===0
  const list=g.groups.map((a,i)=>[i,a.length]).sort((a,b)=>b[1]-a[1]),gold=Math.floor(me.gold)
+ $('tab').textContent=tr('Active Research','진행 중인 연구')
+ $('tab').setAttribute('aria-expanded',!$('match').classList.contains('fold'))
+ $('tech').textContent=tr('Open Technology Tree','기술 계통도 열기')
+ $('reports').textContent=tr('Reports','보고서')
+ $('power').textContent='⚔ '+g.groups[0].reduce((n,u)=>n+stats(u).attack,0)
+ $('science').textContent='⚗ '+g.groups[0].reduce((n,u)=>n+u.level-1,0)
+ $('orderLabel').textContent=staging?(slot?tr('Continue','이어하기'):tr('Start','정복 시작')):over?tr('Play again','다시 하기'):learn?tr('Continue','계속'):paused?tr('Resume','재개'):!mine?tr('Fire','사격'):tr('Next front','다음 전선')
+ $('go').setAttribute('aria-label',$('orderLabel').textContent)
+ $('go').disabled=$('orderLabel').disabled=!staging&&!over&&!learn&&!paused&&!mine&&(!s.ammo||!g.sources(selected).length||t.ward>0)
  $('bank').textContent='◆ '+gold
  $('gain').textContent='+'+g.income(0).toFixed(1)+tr('/s','/초')
  $('score').textContent=g.groups[0].length+' / '+g.goal
@@ -205,6 +230,14 @@ function hud(){
  $('ammo').textContent=(ready?tr('HIT ×2 ','지금 ×2 '):tr('Tap ','직접 사격 '))+'●'.repeat(s.ammo)+'○'.repeat(3-s.ammo)
  $('paths').hidden=!mine||over
  $('action').hidden=mine&&!over
+ $('studies').hidden=!mine||over
+ if(mine&&!over)for(const [j,b] of [...$('studies').children].entries()){
+  const level=j?4:2,k=j?t.gift:t.mod,keys=forks[j?3:t.kind]
+  const label=k?mods[k][lang]:keys.map(x=>mods[x][lang]).join(' / ')
+  const html='<i>'+(j?'♛':'✦')+'</i><span>'+label+'</span><small>'+ (k?tr('Active','적용 중'):tr('Unlock at Lv. ','해금 레벨 ')+level)+'</small>'
+  if(b.dataset.html!==html){b.dataset.html=html;b.innerHTML=html}
+  b.onclick=()=>choice(t)&&choice(t)===keys?forge():techTree()
+ }
  if(mine&&!over)skills(t,gold)
  $('fireNow').hidden=over
  $('fireNow').disabled=paused||s.phase!=='play'||!count||t.ward>0||!s.ammo
@@ -212,7 +245,7 @@ function hud(){
  $('act').disabled=!count||t.ward>0
  $('act').textContent=focus?tr('Release','집중 해제'):t.ward>0?tr('Ward ','보호 ')+Math.ceil(t.ward)+'s':count?tr('Focus fire','집중 공격'):tr('Out of reach','사거리 밖')
  $('preview').textContent=focus?tr('Priority target','우선 목표'):tr('On capture: your tower','점령 시 내 타워 생성')
- $('note').textContent=learn?tr('First capture! Choose an upgrade.','첫 점령! 아래에서 강화를 고르세요.'):paused?tr('Paused','일시정지'):performance.now()<expiry?msg:s.time<8&&!me.taken?tr('Tap a grey tower to shoot. Tap again on impact for ×2.','회색 타워를 누르세요. 맞자마자 또 누르면 ×2'):s.focus!=null?tr('Target · ','목표 · ')+city(s.focus):''
+ $('note').textContent=staging?'':learn?tr('First capture! Choose an upgrade.','첫 점령! 연구를 고르세요.'):paused?tr('Paused','일시정지'):performance.now()<expiry?msg:s.time<8&&!me.taken?tr('Tap a nearby city to fire. Tap on impact for ×2.','주변 도시를 누르세요. 맞자마자 또 누르면 ×2'):s.focus!=null?tr('Target · ','목표 · ')+city(s.focus):''
  const seconds=Math.max(0,600-Math.floor(s.time))
  $('field').classList.toggle('distant',map.z<4.4)
  $('overview').textContent=(map.z<4.4?tr('World · tap to zoom  ','세계지도 · 눌러서 확대  '):'')+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
@@ -227,8 +260,10 @@ window.onpagehide=save;document.onvisibilitychange=()=>{if(document.hidden&&game
 function loop(now){
  requestAnimationFrame(loop)
  if(!game||document.hidden)return
+ if(staging&&now<(loop.draftFrame||0))return
+ loop.draftFrame=now+50
  const dt=last?Math.min(.5,(now-last)/1000):0;last=now
- if(!paused&&!dlg.open&&game.s.phase==='play'){
+ if(!staging&&!paused&&!dlg.open&&game.s.phase==='play'){
   elapsed+=dt*speed
   while(elapsed>=STEP){game.tick();elapsed-=STEP}
  }
@@ -245,7 +280,7 @@ function loop(now){
   let text=type==='take'?'+'+extra+' ◆':type==='up'?'Lv.'+game.tiles[i].level:(extra===2?'×2  ':'')+'−'+n
   map.sparks.push({i,p,born:now,text,type,manual:type==="hit"&&extra})
   if(type==='take'){
-   if(!p&&game.s.phase==='learn'){selected=game.ps[0].home;map.center(selected)}
+   if(!p&&game.s.phase==='learn'){$('match').classList.remove('fold');selected=game.ps[0].home;map.center(selected)}
    if(!p&&game.s.time>expiryLoss)message(city(i)+tr(' claimed',' 점령'))
    if(n===0){expiryLoss=game.s.time+2;message(city(i)+tr(' lost',' 상실'))}
    save()
@@ -256,50 +291,22 @@ function loop(now){
  if(now>(loop.update||0)){hud();loop.update=now+120}
  map.draw(game,selected,lang,now,paused||dlg.open||game.s.phase!=='play'?0:elapsed/STEP)
 }
-updateLobby();requestAnimationFrame(loop)
-// The same coastline appears behind the tower selection.
-const sky=$('vista')
-function backdrop(){
- const w=sky.clientWidth,h=sky.clientHeight,d=Math.min(devicePixelRatio,2)
- if(!w||!h)return
- sky.width=w*d;sky.height=h*d
- const c=sky.getContext('2d');c.scale(d,d)
- let seed=127
- const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- function light(x,y,r,col){
-  const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,col.slice(0,7)+'00');c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)
- }
- light(w*.5,h*.43,h*.53,'#378cd4aa')
- light(w*.5,h*.46,h*.29,'#80e7fbdd')
- for(let j=0;j<180;j++){
-  const x=rnd()*w,y=rnd()*h*.56,r=rnd()*1.25
-  c.fillStyle=j%3?'#e8ffff8e':'#fbe198ba'
-  c.fillRect(x,y,r,r)
-  if(j%12===0){c.fillRect(x-2,y,5,.65);c.fillRect(x,y-2,.65,5);light(x,y,9,'#defaff70')}
- }
- const k=Math.max(w/399,h/388)
- c.save();c.translate(w/2,h*.46);c.scale(k,k)
- c.fillStyle='#73d7f326';c.strokeStyle='#a8e8f933';c.lineWidth=.85/k;c.fill(land);c.stroke(land);c.restore()
- c.save();c.translate(w*.5,h*.445)
- const R=Math.min(w*.39,h*.232)
- for(const r of [R,R*.958,R*.72]){
-  c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.strokeStyle='#ffe2a65c';c.lineWidth=1;c.stroke()
- }
- for(let i=0;i<96;i++){
-  c.rotate(Math.PI/48);c.fillStyle='#ffe19788';c.fillRect(-.65,R*.96,1.3,i%4?3:8)
- }
- c.restore()
- for(let j=0;j<5;j++){
-  c.beginPath();c.moveTo(0,h)
-  let span=Math.max(16,w/42)
-  for(let i=0;i<=w+span;i+=span){
-   let y=h*(.55+j*.057+.073*Math.cos(i/w*6.28-Math.PI)-rnd()*.088)
-   c.lineTo(i,y)
-  }
-  c.lineTo(w,h);c.fillStyle=['#326294','#284675','#192f57','#102242','#09192e'][j];c.fill()
- }
- const g=c.createLinearGradient(0,h*.48,0,h*.83)
- g.addColorStop(0,'#06162b00');g.addColorStop(1,'#06162b');c.fillStyle=g;c.fillRect(0,h*.48,w,h)
- light(w*.5,h*.96,h*.35,'#193255a8')
+
+function techTree(){
+ const u=game.tiles[selected],k=u.p===0?u.kind:game.ps[0].kind
+ modal(title(k),'<p>'+tr('Upgrade any path. Choose one perk at each milestone.','어느 갈래든 강화하세요. 각 단계에서 특성 하나를 고릅니다.')+'</p>'+[k,3].map((j,i)=>'<h3>Lv. '+(i?4:2)+'</h3>'+forks[j].map(key=>'<p><b>'+mods[key][lang]+'</b><br>'+mods[key][lang+2]+'</p>').join('')).join(''))
 }
-new ResizeObserver(backdrop).observe(sky);backdrop()
+$('tech').onclick=techTree
+$('reports').onclick=()=>modal(tr('Reports','보고서'),'<p>'+tr('Research · Attack · Gold · Towers','연구 · 공격 · 금화 · 타워')+'</p>'+game.groups.map((a,i)=>[i,a.length]).sort((a,b)=>b[1]-a[1]).map(([i,n])=>'<p style="color:'+paint(i)[0]+'">'+(i?city(game.ps[i].home):tr('You','나'))+'   ♜ '+n+'</p>').join(''))
+$('tab').onclick=()=>{$('match').classList.toggle('fold');hud()}
+$('orderLabel').onclick=$('go').onclick=()=>{
+ if(staging){(slot?$('resume'):$('start')).click();return}
+ if(game.s.phase==='end'){leave();return}
+ if(game.s.phase==='learn'){$('continue').click();return}
+ if(paused){$('pause').click();return}
+ if(game.tiles[selected].p!==0){aim(selected);return}
+ const a=fronts()
+ if(a.length){const t=a[(a.findIndex(x=>x.id===selected)+1)%a.length];selected=t.id;map.center(selected);hud()}
+ else $('home').click()
+}
+updateLobby();prepare();requestAnimationFrame(loop)

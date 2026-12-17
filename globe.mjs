@@ -1,5 +1,34 @@
-import {palette,render} from './citadels.mjs?v=3'
-import {stats} from './siege.mjs'
+import {palette} from './citadels.mjs?v=3'
+const terrain=new Image(),towns=new Image()
+terrain.src='./terrain.webp';towns.src='./towns.webp'
+await Promise.all([towns.decode(),terrain.decode()])
+const atlas=document.createElement('canvas')
+atlas.width=towns.width;atlas.height=towns.height
+const ac=atlas.getContext('2d')
+ac.drawImage(towns,0,0)
+const pixels=ac.getImageData(0,0,atlas.width,atlas.height)
+for(let i=3;i<pixels.data.length;i+=4)pixels.data[i]=(pixels.data[i]-184)*5
+ac.putImageData(pixels,0,0)
+const sw=atlas.width/3
+export function district(c,k,x,y,w){
+ c.drawImage(atlas,k%3*sw+5,Math.floor(k/3)*sw+5,sw-10,sw-10,x-w*.5,y-w*.78,w,w)
+}
+// Mirror alternate edges to keep the terrain continuous across the world.
+const surface=document.createElement('canvas')
+surface.width=terrain.width*2;surface.height=terrain.height*2
+const ctx=surface.getContext('2d')
+for(const x of [1,-1])for(const y of [1,-1]){
+ ctx.setTransform(x,0,0,y,x<0?surface.width:0,y<0?surface.height:0)
+ ctx.drawImage(terrain,0,0)
+}
+let pat
+function landscape(c){
+ if(!pat){
+  pat=c.createPattern(surface,'repeat')
+  pat.setTransform(new DOMMatrix().translate(-80,-1).scale(.030))
+ }
+ c.fillStyle=pat;c.fillRect(-180,-90,360,180)
+}
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 export const houses=[0,1,2,3,4,5]
 export function paint(p){return palette[p<0?6:houses[p]]}
@@ -60,7 +89,7 @@ export class Globe{
    touches.delete(e.pointerId);if(!start||Math.hypot(e.x-start[0],e.y-start[1])>7)return
    let id=null,min=Infinity
    for(const [i,[x,y]] of this.screen.entries()){
-    const d=Math.hypot(x-e.offsetX,y-e.offsetY-this.size*.22)
+    const d=Math.hypot(x-e.offsetX,y-e.offsetY-this.size*.29)
     if(d<min&&d<Math.max(18,this.size*.62)){min=d;id=i}
    }
    if(id!=null){if(this.z<5||e.offsetY<100||e.offsetY>this.h-60)this.center(id);select(id)}
@@ -70,14 +99,15 @@ export class Globe{
  zoom(f){this.whole=false;this.z=clamp(this.z*f,this.fit,21)}
  center(i){
   this.whole=false;const [,,x,y]=this.places[i]
-  this.x=x;this.y=y;this.z=clamp(Math.min(this.w/46,this.h/50),6.2,14)
+  this.x=x;this.y=y;this.z=clamp(Math.min(this.w/36,this.h/31),8,21)
+  if(i===99&&this.w>330){this.x-=4.6;this.y-=1.4}
  }
  overview(){this.whole=true;this.x=0;this.y=-11;this.z=this.fit}
  draw(g,selected,lang,now,blend=0){
   const c=this.c,z=this.z,w=this.w,h=this.h,pts=this.places,tiles=g.tiles
   const ox=w/2-this.x*z,oy=h/2-this.y*z+Math.min(14,z)
   const pos=this.screen=pts.map(([,,x,y])=>[ox+x*z,oy+y*z])
-  const size=this.size=Math.min(129,z*9.3),tiny=z<4.4
+  const size=this.size=Math.min(215,z*10.4),tiny=z<4.4
   c.clearRect(0,0,w,h);c.lineJoin='round'
   c.save();c.translate(ox,oy);c.scale(z,z)
   for(let x=-180;x<=180;x+=10)line(c,[x,-110],[x,110],'#61bdf01d',.7/z)
@@ -86,11 +116,11 @@ export class Globe{
    c.strokeStyle=col;c.lineWidth=width/z;c.stroke(this.land)
   }
   c.save();c.clip(this.land)
-  c.fillStyle='#39687a';c.fillRect(-180,-90,360,180)
+  landscape(c)
   for(const t of tiles){
    const f=this.faces[t.id],p=t.p
-   if(p>=0||t.id===selected){c.fillStyle=p>=0?paint(p)[1]+'a8':'#ebd18970';c.fill(f)}
-   c.strokeStyle='#0c24397a';c.lineWidth=1/z;c.stroke(f)
+   if(p>=0||t.id===selected){c.fillStyle=p>=0?paint(p)[1]+(tiny?'ac':'24'):'#ebd18938';c.fill(f)}
+   c.strokeStyle=p>=0?paint(p)[2]+'cc':'#93642b55';c.lineWidth=(p>=0?2:1)/z;c.stroke(f)
   }
   c.restore();c.restore()
   const t=tiles[selected],front=new Set(t.p===0?g.range(t):g.sources(selected).map(u=>u.id))
@@ -101,8 +131,8 @@ export class Globe{
     line(c,a,[a[0]+(a[0]>ox?1:-1)*36*z,a[1]],'#9bcdd5',1)
     line(c,b,[b[0]+(b[0]>ox?1:-1)*36*z,b[1]],'#9bcdd5',1);continue
    }
-   c.setLineDash(ours?[]:[3,5])
-   line(c,a,b,ours?'#71f2ff91':'#b4d7da68',ours?2.3:1.2);c.setLineDash([])
+   c.setLineDash(ours?[]:[2,4])
+   line(c,a,b,ours?'#faeec6cf':'#fbe7b871',ours?2.3:1.2);c.setLineDash([])
   }
   for(const i of front){
    if(Math.abs(pts[i][2]-pts[selected][2])>180)continue
@@ -127,28 +157,24 @@ export class Globe{
     gradient(c,0,-scale*.24,scale*.77,glow+'55')
     c.strokeStyle=glow;c.lineWidth=2.3;c.beginPath();c.ellipse(0,0,scale*.43+Math.sin(now/260)*2,scale*.155,0,0,Math.PI*2);c.stroke()
    }
-   oval(c,0,3,scale*.37,scale*.145,'#0817298c')
-   oval(c,0,0,scale*.36,scale*.13,owned?col[2]:'#596271')
-   if(!owned)c.globalAlpha=front.has(i)||possible.has(i)?1:.78
-   const icon=render(u.kind,owned?houses[u.p]:6,u.level>=4?3:u.level>=2?2:1,false)
-   c.drawImage(icon,-scale/2,-scale*.979,scale,scale*308/240)
-   c.globalAlpha=1
-   const r=clamp(scale*.44,24,55),bh=owned?6:4,yy=scale*.065
-   c.fillStyle='#101925';c.beginPath();c.roundRect(-r/2-1,yy-1,r+2,bh+2,3);c.fill()
-   c.fillStyle=owned?col[0]:'#ddd8bb';c.fillRect(-r/2,yy,r*u.hp/g.max(u),bh)
-   if(owned){
-    c.fillStyle='#102039';c.beginPath();c.arc(-r/2,yy+bh/2,8,0,Math.PI*2);c.fill();c.fillStyle=col[0];c.textAlign='center';c.font='bold 11px system-ui';c.fillText(u.level,-r/2,yy+bh/2+3.8)
-   }
-   const crowded=visible.some(v=>v.id!==i&&Math.abs(pos[v.id][0]-x)<size*.68&&pos[v.id][1]>y&&pos[v.id][1]-y<size*1.35)
-   if((!crowded||on||focus)&&(on||focus||front.has(i)||owned||z>8)){
-    const text=pts[i][lang]
-    c.textAlign='center';c.font='bold '+clamp(z*1.42,11,15)+'px system-ui'
-    c.lineWidth=3.6;c.strokeStyle='#0e1e33';c.strokeText(text,0,yy+22,size*1.02)
-    c.fillStyle=on||focus?'#ffe291':'#fff9e8';c.fillText(text,0,yy+22,size*1.02)
+   const width=scale*(owned?1+.045*Math.min(5,u.level-1):1.03)
+   oval(c,0,-width*.11,width*.46,width*.19,'#432a173f')
+   district(c,owned?u.kind:3+(i%3),0,0,width)
+   const top=-width*.735,bar=clamp(width*.64,52,115)
+   if(owned||on||focus||possible.has(i)||z>13){
+    const text=pts[i][lang],hue=owned?col[0]:'#fcdfab'
+    c.font='bold '+clamp(z*.86,10,16)+'px system-ui'
+    const len=Math.max(bar,Math.min(139,c.measureText(text).width+29))
+    c.fillStyle='#0b1729f5';c.strokeStyle=on?'#fff5b8':'#a88348';c.lineWidth=1.5
+    c.beginPath();c.roundRect(-len/2,top-12,len,20,7);c.fill();c.stroke()
+    c.textAlign='center';c.fillStyle=hue;c.fillText(text,owned?8:0,top+3,len-(owned?21:6))
+    if(owned){oval(c,-len/2+6,top-2,10,10,col[2]);c.fillStyle='#fff';c.fillText(u.level,-len/2+6,top+3)}
+    c.fillStyle='#291a11';c.fillRect(-bar/2,top-18,bar,5)
+    c.fillStyle=u.hp/g.max(u)<.32?'#fa6743':'#9ae66c';c.fillRect(-bar/2+1,top-17,(bar-2)*u.hp/g.max(u),3)
    }
    if(on||focus){
-    const top=-scale*.94+Math.sin(now/220)*3
-    c.fillStyle=focus?'#ff7755':'#ffd066';c.beginPath();c.moveTo(-7,top-5);c.lineTo(7,top-5);c.lineTo(0,top+3);c.fill()
+    c.strokeStyle=focus?'#ff7755':'#fff4af';c.lineWidth=2
+    c.beginPath();c.ellipse(0,-width*.13,width*.49,width*.23,0,0,Math.PI*2);c.stroke()
    }
    c.restore()
   }
